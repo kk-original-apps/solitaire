@@ -6,6 +6,7 @@
 //
 //   n         山札をめくる
 //   r         めくり札を山札に戻す
+//   u         1手戻す
 //   q         ゲームをやめる
 //   元＋先    カードを動かす
 //       元    a〜g：場札の1〜7列目　w：めくり札　S・H・D・C：♠・♥・♦・♣の組札
@@ -19,7 +20,7 @@ const Steps = (Rules => {
 
   const UNIT = 100;                            // 時刻の細かさ（ミリ秒）
   const COLUMNS = 'abcdefg', SUITS = 'SHDC';
-  const LETTERS = { draw: 'n', recycle: 'r', quit: 'q' };
+  const LETTERS = { draw: 'n', recycle: 'r', undo: 'u', quit: 'q' };
 
   // ---------- 書く ----------
   function letterOf({ pile, col, suit }) {
@@ -28,7 +29,7 @@ const Steps = (Rules => {
     return suit === undefined ? 'z' : SUITS[suit];
   }
 
-  // stepsは { move, at } の並び。moveは動かし方（rules.jsの書き方か、やめるときの { type: 'quit' }）、
+  // stepsは { move, at } の並び。moveは動かし方（rules.jsの書き方か、{ type: 'undo' } か { type: 'quit' }）、
   // atは配ってからの時間（ミリ秒）。
   function write(steps) {
     let last = 0;
@@ -58,20 +59,26 @@ const Steps = (Rules => {
     return { type: 'move', from, to };
   }
 
-  // 同じ番号で配り直し、同じ順に動かして、最後の盤面と操作の並びを返す。
+  // 同じ番号で配り直し、同じ順に動かして、最後の盤面（game）と操作の並び（steps）を返す。
+  // pastは「1手戻す」で戻れる盤面。その盤面と、そこから動かした手の組を、古い順に並べる。
   // 読めない文字や、ルールに反する操作があれば、例外が起きる。
   function read(deal, text) {
-    const steps = [];
+    const steps = [], past = [];
     let game = Rules.newGame(deal), at = 0, length = 0;
-    for (const [all, wait, letters] of text.matchAll(/(\d+)([nrq]|[a-gwSHDC][a-gz])/g)) {
+    for (const [all, wait, letters] of text.matchAll(/(\d+)([nruq]|[a-gwSHDC][a-gz])/g)) {
       const move = moveOf(game, letters);
-      if (move.type !== 'quit') game = Rules.play(game, move);
+      if (move.type === 'undo') {
+        game = Rules.undo(game, past.pop().game);          // 戻せる手がなければ、ここで例外が起きる
+      } else if (move.type !== 'quit') {
+        past.push({ game, move });
+        game = Rules.play(game, move);
+      }
       at += Number(wait) * UNIT;
       length += all.length;
       steps.push({ move, at });
     }
     if (length !== text.length) throw new Error(`読めない文字があります：${text}`);
-    return { game, steps };
+    return { game, steps, past };
   }
 
   return { write, read };

@@ -31,6 +31,7 @@
 
 <footer>
   <button id="newGame">新しいゲーム</button>
+  <button id="undo">1手戻す</button>
   <button id="settings">設定</button>
 </footer>
 
@@ -43,6 +44,16 @@
   </form>
 </dialog>
 
+<dialog id="stuckDialog">
+  <form method="dialog">
+    <h2>これ以上めくれる<br>カードがありません</h2>
+    <p>場札の裏向きのカードを、もう1枚も表にできません。「1手戻す」で戻れば、別の手を試せます。</p>
+    <p>新しいゲームに移ると、負けとして記録されます。</p>
+    <button class="main" value="new">新しいゲームを始める</button>
+    <button value="" autofocus>盤面に戻る</button>
+  </form>
+</dialog>
+
 <dialog id="clearDialog">
   <form method="dialog">
     <h2>クリアしました</h2>
@@ -52,6 +63,14 @@
     </dl>
     <p id="clearNote"></p>
     <button class="main" value="new" autofocus>新しいゲーム</button>
+  </form>
+</dialog>
+
+<dialog id="overDialog">
+  <form method="dialog">
+    <h2>このゲームは終わっています</h2>
+    <p>同じゲームを別の画面で終えていて、記録も済んでいます。</p>
+    <button class="main" value="new" autofocus>新しいゲームを始める</button>
   </form>
 </dialog>
 

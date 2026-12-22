@@ -2,7 +2,7 @@
 {
   const { test, ok, equal, board, legalMoves } = Tests;
   const { newGame, canPlay, play, isWon, isAllFaceUp } = Rules;
-  const { canFlipMore, isStuck, shouldTell } = Stuck;
+  const { search, canFlipMore, isStuck } = Stuck;
 
   // ---------- 手で作った盤面 ----------
   // 1列目だけに裏向きのカードがあり、一番手前の♠5を動かせれば1枚めくれる。
@@ -28,11 +28,6 @@
     equal(canFlipMore(board({ columns: ['♠K', '♥2', '♦2', '♥4', '♦4', '♥6'] })), 'yes', '空いた列が1つあるとき');
     equal(canFlipMore(board({ columns: ['♠K', '♥2', '♦2', '♥4', '♦4', '♥6', '♦6'] })), 'no', '空いた列がないとき');
   });
-  test('行き詰まり', '山札をひととおり見終わるまでは、行き詰まっていても知らせない', () => {
-    const seen = board({ columns: ['♠5', '♥9'], stock: '♣2 ♦J' }), unseen = { ...seen, stockSeen: false };
-    equal([isStuck(seen), shouldTell(seen)], [true, true], '見終わった後');
-    equal([isStuck(unseen), shouldTell(unseen)], [true, false], '見終わる前');
-  });
   test('行き詰まり', '裏向きのカードが残っていなければ、行き詰まりにはならない', () => {
     ok(!isStuck(board({ columns: ['♠K', '♥K', '♦K', '♣K'], foundation: { '♠': 12, '♥': 12, '♦': 12, '♣': 12 } })), '行き詰まりになっています');
   });
@@ -42,6 +37,17 @@
     ok(isStuck(game), '本来は行き詰まりの盤面です');
     equal(canFlipMore(game, 1), 'unknown', '1局面であきらめたとき');
     ok(!isStuck(game, 1), '調べきれていないのに知らせてしまいます');
+  });
+
+  // 調べることが特に多い行き詰まりの盤面。前もって、たくさんのゲームの中から選んである
+  const HEAVY = [6200968, '0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0cz0r0n0wz0bd0bz0az0ea0ea0ga0n0n0n0n0n0n0n0n0n0n0n0n0n0n0wa0da0dc0dz0ce0ef0ez'];
+  test('行き詰まり', '時間がかかる盤面では、画面の動きが止まらないように、こまめに区切って調べる', () => {
+    const work = search(Steps.read(...HEAVY).game);
+    let count = 1, step = work.next();
+    for (; !step.done; step = work.next()) count++;
+    equal(step.value, 'no');
+    ok(count > 100, `${count}回にしか区切っていません`);
+    return `${count}回に区切って確認`;
   });
 
   // ---------- 自動プレイで、別の調べ方と答え合わせ ----------

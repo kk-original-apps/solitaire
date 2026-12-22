@@ -71,8 +71,11 @@ const Stuck = (Rules => {
     return next < end && place[next] >= STACKED;
   }
 
-  // 裏向きのカードをまだめくれるか。'yes'、'no'、'unknown'（limitまで調べても決まらない）のどれかを返す。
-  function canFlipMore(game, limit = 200000) {
+  const REST = 100;            // 盤面をいくつ調べるごとに、区切りを入れるか
+
+  // 裏向きのカードをまだめくれるかを、少しずつ調べる。nextを呼ぶたびに少し進み、終わると答えが出る。
+  // 答えは'yes'、'no'、'unknown'（limitまで調べても決まらない）のどれか。
+  function* search(game, limit = 200000) {
     const seen = new Set();      // 調べた盤面
     const queue = [];            // これから調べる盤面
     let flipped = false;
@@ -106,6 +109,7 @@ const Stuck = (Rules => {
     // 1手ずつ進めた盤面を、同じものは1回だけにして、すべて調べる
     for (let i = 0; i < queue.length && !flipped; i++) {
       if (seen.size > limit) return 'unknown';
+      if (i % REST === REST - 1) yield;
       const now = queue[i], bare = now.bare;
       const isBare = card => bare[GROUP[card]] > 0;                            // 上に何も載っていない状態にできる
       const hasRoom = card => RANK[card] === 13 ? now.emptyColumns > 0 : bare[PARENT[card]] > 0;    // 場札に置ける
@@ -147,15 +151,19 @@ const Stuck = (Rules => {
     return flipped ? 'yes' : 'no';
   }
 
+  // 答えが出るまで、一度に調べる
+  function canFlipMore(game, limit) {
+    const work = search(game, limit);
+    let step = work.next();
+    while (!step.done) step = work.next();
+    return step.value;
+  }
+
   // 行き詰まっているか。裏向きのカードがもうなければ、必ずクリアできるので、行き詰まりではない。
   // 調べきれなかったときも、間違って行き詰まりとしないように「行き詰まりではない」とする。
   const isStuck = (game, limit) => !Rules.isAllFaceUp(game) && canFlipMore(game, limit) === 'no';
 
-  // 行き詰まりを知らせるべきか。
-  // 山札をひととおり見終わるまでは、まだ見ていないカードのことを教えてしまうので、知らせない。
-  const shouldTell = (game, limit) => game.stockSeen && isStuck(game, limit);
-
-  return { canFlipMore, isStuck, shouldTell };
+  return { search, canFlipMore, isStuck };
 })(typeof require === 'function' ? require('./rules.js') : Rules);
 
 if (typeof module === 'object') module.exports = Stuck;    // コマンドラインでテストするとき用

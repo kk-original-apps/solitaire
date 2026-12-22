@@ -166,6 +166,10 @@ const Rules = (() => {
     return next;
   }
 
+  // 1手戻した盤面を返す。beforeは、その手を動かす前の盤面。手数も1つ減る。
+  // 山札をひととおり見終わっていれば、見る前まで戻っても、見終わったままとする。
+  const undo = (game, before) => ({ ...before, stockSeen: game.stockSeen });
+
   // カードを置く場所。タップでは、この順番に探す（組札が先、次に場札の左の列から）。
   const TARGETS = [{ pile: 'foundation' }, ...Array.from({ length: 7 }, (_, col) => ({ pile: 'tableau', col }))];
 
@@ -186,10 +190,28 @@ const Rules = (() => {
   const isWon = game => game.foundation.every(count => count === 13);
   const isAllFaceUp = game => game.tableau.every(column => column.down.length === 0);
 
+  // 自動で仕上げるときに、残りの中で一番小さいカードを1枚、組札に積む。手数には数えない。
+  // 場札がすべて表向きなら、そのカードは列の一番手前にあるか、山札かめくり札の中にあって必ずめくれる。
+  function finishStep(game) {
+    const suit = game.foundation.indexOf(Math.min(...game.foundation));
+    const card = suit * 13 + game.foundation[suit];
+    const without = cards => cards.filter(other => other !== card);
+    return {
+      card,
+      game: {
+        ...game,
+        stock: without(game.stock),
+        waste: without(game.waste),
+        tableau: game.tableau.map(({ down, up }) => ({ down, up: without(up) })),
+        foundation: game.foundation.map((count, i) => i === suit ? count + 1 : count),
+      },
+    };
+  }
+
   return {
     SUITS, RANKS, DEAL_COUNT, rankOf, suitOf, isRed, nameOf,
     shuffledDeck, newGame, randomDealNumber,
-    TARGETS, cardsToMove, canPlay, play, moveForTap, isWon, isAllFaceUp,
+    TARGETS, cardsToMove, canPlay, play, undo, moveForTap, isWon, isAllFaceUp, finishStep,
   };
 })();
 

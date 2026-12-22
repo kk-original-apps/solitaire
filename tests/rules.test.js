@@ -1,7 +1,7 @@
 // ルールのテスト。1項目が、仕様書の決まりごと1つに対応する。
 {
   const { test, ok, equal, card, names, board, legalMoves, checkBoard } = Tests;
-  const { newGame, shuffledDeck, canPlay, play, moveForTap, isWon, nameOf, rankOf, suitOf } = Rules;
+  const { newGame, shuffledDeck, canPlay, play, undo, moveForTap, isWon, isAllFaceUp, finishStep, nameOf, rankOf, suitOf } = Rules;
 
   const ALL = Array.from({ length: 52 }, (_, c) => c);
   const draw = { type: 'draw' }, recycle = { type: 'recycle' };
@@ -174,6 +174,63 @@
   });
   test('タップ', '組札のカードは、場札に置けるときでも動かない', () => {
     equal(tap(board({ columns: ['♠5', '♣7'], foundation: { '♥': 6 } }), { pile: 'foundation', suit: 1 }), null);
+  });
+
+  // ---------- 1手戻す ----------
+  test('1手戻す', '動かす前の盤面に戻り、手数も1つ減る', () => {
+    const game = newGame(7), next = play(game, draw);
+    equal([next.moves, undo(next, game)], [1, game]);
+  });
+  test('1手戻す', '山札をひととおり見た後は、見る前まで戻っても、見たままになる', () => {
+    const before = { ...board({ columns: ['♠5'], stock: '♣2' }), stockSeen: false }, after = play(before, draw);
+    equal(undo(after, before), { ...before, stockSeen: true });
+  });
+
+  // ---------- 自動で仕上げ ----------
+  // 場札がすべて表向きになった盤面から、最後まで仕上げる。1枚積むたびにcheckを呼び、積んだカードを順に返す
+  function finishAll(game, check = () => {}) {
+    const order = [];
+    while (!isWon(game)) {
+      const { card, game: next } = finishStep(game);
+      check(game, card, next);
+      order.push(card);
+      game = next;
+    }
+    return order;
+  }
+  test('自動で仕上げ', '残りのカードを、小さい数字から順に組札に積む', () => {
+    const game = board({ columns: ['♠K ♥Q', '♥K ♠Q ♥J'], waste: '♠J', stock: '♠10 ♦K', foundation: { '♠': 9, '♥': 10, '♦': 12, '♣': 13 } });
+    equal(names(finishAll(game)), '♠10 ♠J ♥J ♠Q ♥Q ♠K ♥K ♦K');
+  });
+  // 場札がすべて表向きの盤面を、でたらめに作る。大きい数字から順に、置ける列か、山札か、めくり札に入れていく
+  function faceUpBoard(random) {
+    const home = Rules.SUITS.map(() => random(8)), piles = Array.from({ length: 6 }, () => []);      // 4つの列と、山札と、めくり札
+    for (let rank = 13; rank >= 1; rank--) for (let suit = 0; suit < 4; suit++) {
+      if (rank <= home[suit]) continue;
+      const name = nameOf(suit * 13 + rank - 1);
+      const open = piles.filter((list, i) => i >= 4 || (rank === 13 ? list.length === 0 : list.length > 0 && canStack(name, list[list.length - 1])));
+      const list = open[random(open.length)];
+      if (piles.indexOf(list) < 4) list.push(name); else list.splice(random(list.length + 1), 0, name);
+    }
+    const [stock, wasted, ...columns] = [...piles.slice(4), ...piles.slice(0, 4)].map(list => list.join(' '));
+    return board({ columns, stock, waste: wasted, foundation: Object.fromEntries(Rules.SUITS.map((suit, i) => [suit, home[i]])) });
+  }
+  test('自動で仕上げ', '積むカードは、本物のルールでも組札に置けるカードだけで、手数は増えず、必ずクリアになる', () => {
+    let count = 0, seed = 1;
+    const random = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+    for (let i = 0; i < 200; i++) {
+      const game = faceUpBoard(random);
+      ok(isAllFaceUp(game), '裏向きのカードが残っています');
+      finishAll(game, (now, moved, next) => {
+        const col = now.tableau.findIndex(({ up }) => up.includes(moved));
+        const from = col >= 0 ? column(col, now.tableau[col].up.indexOf(moved)) : waste;
+        ok(canPlay({ ...now, waste: [moved] }, move(from, foundation)), `${nameOf(moved)}は、組札に置けません`);
+        equal(next.moves, now.moves, '手数');
+        checkBoard(next);
+        count++;
+      });
+    }
+    return `200個の盤面で、合わせて${count.toLocaleString()}枚`;
   });
 
   // ---------- ゲーム全体 ----------

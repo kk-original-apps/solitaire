@@ -6,14 +6,19 @@
 const Store = (Steps => {
   'use strict';
 
-  const GAME = 'solitaire.game';
+  // 途中のゲームの書き方を変えて、前の版では読めなくなったら、名前の番号を増やす。
+  // 前の版のタブが開いたままになっていても、互いのゲームを上書きしないようにするため。
+  const GAME = 'solitaire.game2';
+  const FORMER_GAME = 'solitaire.game';                     // 「1手戻す」がなかったときの名前
+  const TIME = 'solitaire.time';
   const RECORDS = 'solitaire.records';
   const SETTINGS = 'solitaire.settings';
 
   // ---------- 版 ----------
   // 難しさや時間の測り方が変わる変更をしたら、版を1つ増やす。版が違う記録は、そのままでは比べられない。
   //   1  「1手戻す」と「自動で仕上げ」がない
-  const VERSION = 1;
+  //   2  「1手戻す」「自動で仕上げ」「行き詰まりのお知らせ」が付いた
+  const VERSION = 2;
   const OFFICIAL = 2;                                       // 正式な記録を始める版。それより前は「練習」とする
   const isPractice = ({ version }) => !(version >= OFFICIAL);
 
@@ -27,6 +32,16 @@ const Store = (Steps => {
 
   const readGame = storage => storage.getItem(GAME);        // 途中のゲームがなければnull
 
+  // アプリを開いたときに読む。途中のゲームがなく、前の版が残したものがあれば、今の名前に移して続きにする
+  function openGame(storage) {
+    const former = storage.getItem(FORMER_GAME);
+    if (readGame(storage) === null && former !== null) {
+      storage.setItem(GAME, former);
+      storage.removeItem(FORMER_GAME);
+    }
+    return readGame(storage);
+  }
+
   // 残した文字を返す
   function saveGame(storage, { deal, version, startedAt, time, steps }) {
     const text = JSON.stringify({ deal, version, startedAt, time, steps: Steps.write(steps) });
@@ -34,17 +49,34 @@ const Store = (Steps => {
     return text;
   }
 
-  // 残した文字から、保存したときの盤面と操作の並びに戻す。
+  // 残した文字から、保存したときの盤面、操作の並び、「1手戻す」で戻れる盤面に戻す。
   // 途中のゲームがないときと、内容がおかしいとき（ルールに反する操作があるときも含む）はnull。
   function restoreGame(text) {
     try {
       const { deal, version, startedAt, time, steps: written } = JSON.parse(text);
-      const { game, steps } = Steps.read(deal, written);
+      const { game, steps, past } = Steps.read(deal, written);
       const last = steps.length > 0 ? steps[steps.length - 1].at : 0;
       if (!Number.isFinite(time) || time < last) return null;
-      return { game, steps, version, startedAt, time };
+      return { game, steps, past, version, startedAt, time };
     } catch {
       return null;
+    }
+  }
+
+  // 画面を離れるときは、それまでの時間だけを別に残す。盤面も書くと、離れたタブの処理が遅れたときに、
+  // 別のタブで先へ進めたゲームを、古い盤面で上書きしてしまう。その時点では、別のタブが書いた内容もまだ見えない。
+  function saveTime(storage, { deal, startedAt, time, steps }) {
+    storage.setItem(TIME, JSON.stringify({ deal, startedAt, time, steps: steps.length }));
+  }
+
+  // 同じゲームの同じところで残した時間。なければ0
+  function loadTime(storage, { deal, startedAt, steps }) {
+    const text = storage.getItem(TIME);
+    try {
+      const left = JSON.parse(text);
+      return left.deal === deal && left.startedAt === startedAt && left.steps === steps.length && Number.isFinite(left.time) ? left.time : 0;
+    } catch {
+      return 0;
     }
   }
 
@@ -59,6 +91,7 @@ const Store = (Steps => {
   //   moves       手数
   //   foundation  組札に積めた枚数。クリアなら52
   //   undos       1手戻した回数
+  //   stockSide   終わったときの山札の位置（設定の値）。版1の記録にはない
   //   steps       操作と時刻（steps.jsの書き方）
 
   const loadRecords = storage => JSON.parse(storage.getItem(RECORDS) ?? '[]');
@@ -71,6 +104,10 @@ const Store = (Steps => {
     storage.removeItem(GAME);
     return records.filter(other => other.result !== 'skipped' && isPractice(other) === isPractice(record)).length;
   }
+
+  // そのゲームが、もう記録されているか
+  const isRecorded = (storage, { deal, startedAt }) =>
+    loadRecords(storage).some(record => record.deal === deal && record.startedAt === startedAt);
 
   // ---------- 設定 ----------
   //   stockSide  山札を置く側。right：右　left：左
@@ -88,7 +125,7 @@ const Store = (Steps => {
   const saveSettings = (storage, settings) => storage.setItem(SETTINGS, JSON.stringify(settings));
 
   return {
-    VERSION, isPractice, readGame, saveGame, restoreGame, loadRecords, finishGame,
+    VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime, loadRecords, finishGame, isRecorded,
     DEFAULT_SETTINGS, loadSettings, saveSettings,
   };
 })(typeof require === 'function' ? require('./steps.js') : Steps);
