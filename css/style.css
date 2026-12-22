@@ -1,0 +1,159 @@
+:root {
+  color-scheme: only light;     /* スマートフォンのダークモードで、カードの色を反転させない */
+  --felt: #14532d;              /* 背景の緑 */
+  --red: #c4161c;
+  --black: #1c1c1c;
+  --back: #1f4b8f;              /* カードの裏 */
+  --lifted: 0 6px 16px rgba(0, 0, 0, .5);     /* 動いているカードの影 */
+  --w: 60px;                    /* カードの幅と高さ。画面に合わせてapp.jsが書き換える */
+  --h: 85px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { overscroll-behavior: none; }     /* 下へのドラッグで、ページが再読み込みされるのを防ぐ */
+
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--felt);
+  color: #fff;
+  font: 16px/1.5 system-ui, "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shapes { display: none; }
+
+/* ---------- 上の表示と下のボタン ---------- */
+header {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  padding: 8px 8px 6px;
+}
+header p { margin: 0; color: rgba(255, 255, 255, .8); }
+header b { margin-left: 8px; color: #fff; font-size: 20px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+#notice { margin: 0 8px 8px; padding: 8px 12px; border-radius: 8px; background: rgba(0, 0, 0, .35); font-size: 14px; }
+
+footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover { background: rgba(255, 255, 255, .2); }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* ---------- 盤面 ---------- */
+#board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 6px;
+  isolation: isolate;
+  touch-action: none;           /* 指の動きを、画面のスクロールではなくドラッグに使う */
+}
+
+.trouble { margin: 24px; text-align: center; animation: appear 0s 2s both; }
+@keyframes appear { from { visibility: hidden; } }
+
+.slot, .card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w);
+  height: var(--h);
+  border-radius: calc(var(--w) * .09);
+}
+.slot {
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, .22);
+}
+.slot svg { width: calc(var(--w) * .5); height: calc(var(--w) * .5); fill: currentColor; opacity: .3; }
+.slot.stock { cursor: pointer; }
+.slot.stock svg { opacity: .75; }
+.slot.stock.empty { cursor: default; }
+.slot.stock.empty svg { display: none; }
+
+.card {
+  border: 1px solid rgba(0, 0, 0, .4);
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  color: var(--black);
+  fill: currentColor;
+  cursor: pointer;
+}
+.card.red { color: var(--red); }
+.card.lifted { box-shadow: var(--lifted); cursor: grabbing; }
+.card.unseen { visibility: hidden; }
+
+.card b {
+  position: absolute;
+  left: calc(var(--w) * .07);
+  top: calc(var(--w) * .05);
+  font-family: Roboto, "Segoe UI", Arial, sans-serif;
+  font-size: calc(var(--w) * .42);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.06em;
+}
+.card svg { position: absolute; }
+.card .small { right: calc(var(--w) * .07); top: calc(var(--w) * .09); width: calc(var(--w) * .32); height: calc(var(--w) * .32); }
+.card .large { left: calc(var(--w) * .21); bottom: calc(var(--w) * .1); width: calc(var(--w) * .58); height: calc(var(--w) * .58); }
+
+.card.down { cursor: default; }
+.card.down > * { display: none; }
+.card.down::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--w) * .06);
+  border-radius: calc(var(--w) * .05);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .22) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .22) 0 1px, transparent 1px 6px),
+    var(--back);
+}
+.card.stock { cursor: pointer; }
+
+/* ---------- お知らせ ---------- */
+dialog {
+  width: min(340px, calc(100vw - 32px));
+  padding: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--black);
+  text-align: center;
+}
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+dialog h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.4; }
+dialog p { margin: 0 0 20px; }
+dialog button { display: block; width: 100%; margin-top: 8px; border-color: #b9c2bb; background: #fff; color: var(--felt); }
+dialog button:hover { background: #eef3ef; }
+dialog button.main { border-color: var(--felt); background: var(--felt); color: #fff; }
+dialog button.main:hover { background: #1b6b3a; }
+dialog button:focus-visible { outline-color: var(--back); }
+dialog dl { display: flex; justify-content: center; gap: 40px; margin: 8px 0 12px; }
+dialog dt { color: #5f5f5f; }
+dialog dd { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }

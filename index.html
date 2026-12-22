@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>ソリティア</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- マークなどの形。スマートフォンで絵文字に置き換わらないように、文字ではなく図形で描く -->
+<svg class="shapes" aria-hidden="true">
+  <symbol id="suit0" viewBox="0 0 100 100"><path d="M50 4C43 20 8 40 8 64c0 13 9 21 20 21 8 0 14-4 18-10-1 9-5 16-13 21h34c-8-5-12-12-13-21 4 6 10 10 18 10 11 0 20-8 20-21C92 40 57 20 50 4z"/></symbol>
+  <symbol id="suit1" viewBox="0 0 100 100"><path d="M50 94C44 82 6 60 6 33 6 17 17 7 30 7c9 0 16 5 20 13C54 12 61 7 70 7c13 0 24 10 24 26 0 27-38 49-44 61z"/></symbol>
+  <symbol id="suit2" viewBox="0 0 100 100"><path d="M50 3C60 20 74 38 88 50 74 62 60 80 50 97 40 80 26 62 12 50 26 38 40 20 50 3z"/></symbol>
+  <symbol id="suit3" viewBox="0 0 100 100"><circle cx="50" cy="26" r="21"/><circle cx="27" cy="58" r="21"/><circle cx="73" cy="58" r="21"/><path d="M42 40h16v24c1 14 3 24 11 32H31c8-8 10-18 11-32z"/></symbol>
+  <symbol id="recycle" viewBox="0 0 100 100"><path d="M80 34a34 34 0 1 0 4 24M82 12v24H58" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header>
+  <p>時間<b id="time">0:00</b></p>
+  <p>手数<b id="moves">0</b></p>
+</header>
+
+<p id="notice" role="alert" hidden>ゲームの続きと成績を、この端末に保存できません。ブラウザの設定で、サイトのデータの保存が止められていないか確かめてください。</p>
+
+<main id="board">
+  <p class="trouble">カードが表示されないときは、エクスプローラーでindex.htmlをダブルクリックし、ふだんのブラウザで開いてください。</p>
+</main>
+
+<footer>
+  <button id="newGame">新しいゲーム</button>
+</footer>
+
+<dialog id="confirmDialog">
+  <form method="dialog">
+    <h2>新しいゲームを始めますか？</h2>
+    <p>今のゲームは、負けとして記録されます。</p>
+    <button class="main" value="new">新しいゲームを始める</button>
+    <button value="" autofocus>今のゲームを続ける</button>
+  </form>
+</dialog>
+
+<dialog id="clearDialog">
+  <form method="dialog">
+    <h2>クリアしました</h2>
+    <dl>
+      <div><dt>時間</dt><dd id="clearTime"></dd></div>
+      <div><dt>手数</dt><dd id="clearMoves"></dd></div>
+    </dl>
+    <p id="clearNote"></p>
+    <button class="main" value="new" autofocus>新しいゲーム</button>
+  </form>
+</dialog>
+
+<script src="js/rules.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

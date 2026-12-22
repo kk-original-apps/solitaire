@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テスト結果</title>
+<style>
+  :root { color-scheme: light; --felt: #14532d; --page: #f1f4f0; --ink: #191919; --ink-2: #5f5f5f; --bad: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.7 system-ui, "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif; }
+  header { background: var(--felt); color: #fff; padding: 20px 0; }
+  header.bad { background: var(--bad); }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  h1 { font-size: 24px; line-height: 1.4; margin: 0; }
+  header p { margin: 4px 0 0; }
+  section { background: #fff; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  h2 small { font-weight: 400; color: var(--ink-2); margin-left: 8px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 24px minmax(0, 1fr); padding: 6px 0; border-top: 1px solid rgba(11, 11, 11, .1); }
+  .mark { color: #006c10; font-weight: 700; }
+  .fail .mark, .fail .why { color: var(--bad); font-weight: 700; }
+  .note, .why { display: block; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap"><h1 id="summary">テスト中です</h1><p id="detail">数秒かかります。</p></div></header>
+<main class="wrap" id="groups"></main>
+
+<script>
+  // 実行できなかったときは、最初に起きた原因を知らせる
+  let broken = false;
+  addEventListener('error', e => {
+    if (broken) return;
+    broken = true;
+    document.getElementById('top').className = 'bad';
+    document.getElementById('summary').textContent = 'テストを実行できませんでした';
+    document.getElementById('detail').textContent = e.message
+      || '必要なファイルを読み込めませんでした。エクスプローラーでこのファイル（testsフォルダのindex.html）をダブルクリックし、ふだんのブラウザで開いてください。';
+  }, true);
+</script>
+<script src="../js/rules.js"></script>
+<script src="../js/stuck.js"></script>
+<script src="../js/layout.js"></script>
+<script src="../js/store.js"></script>
+<script src="harness.js"></script>
+<script src="rules.test.js"></script>
+<script src="stuck.test.js"></script>
+<script src="layout.test.js"></script>
+<script src="store.test.js"></script>
+<script>
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const summary = document.getElementById('summary'), detail = document.getElementById('detail');
+  const groups = new Map(), started = performance.now();
+  let failed = 0;
+
+  function groupOf(name) {
+    if (!groups.has(name)) {
+      const section = el('section'), head = el('h2', '', name), count = el('small'), list = el('ul');
+      head.append(count); section.append(head, list);
+      document.getElementById('groups').append(section);
+      groups.set(name, { list, count, passed: 0, all: 0 });
+    }
+    return groups.get(name);
+  }
+
+  Tests.run(({ group, name, note, error, done, total }) => {
+    const g = groupOf(group), item = el('li', error ? 'fail' : ''), text = el('div', '', name);
+    g.all++;
+    if (error) { failed++; text.append(el('span', 'why', error.message)); } else { g.passed++; }
+    if (note) text.append(el('span', 'note', note));
+    item.append(el('span', 'mark', error ? '×' : '○'), text);
+    g.list.append(item);
+    g.count.textContent = `${g.all}項目中${g.passed}項目合格`;
+
+    if (done < total) { summary.textContent = `テスト中です（${done}／${total}）`; return; }
+    summary.textContent = failed ? `${total}項目のうち${failed}項目が不合格` : `${total}項目すべて合格`;
+    detail.textContent = `かかった時間：${((performance.now() - started) / 1000).toFixed(1)}秒`;
+    if (failed) document.getElementById('top').className = 'bad';
+    document.title = summary.textContent;
+  });
+</script>
+</body>
+</html>
