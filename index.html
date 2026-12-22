@@ -31,6 +31,7 @@
 
 <footer>
   <button id="newGame">新しいゲーム</button>
+  <button id="settings">設定</button>
 </footer>
 
 <dialog id="confirmDialog">
@@ -51,6 +52,18 @@
     </dl>
     <p id="clearNote"></p>
     <button class="main" value="new" autofocus>新しいゲーム</button>
+  </form>
+</dialog>
+
+<dialog id="settingsDialog">
+  <form method="dialog">
+    <h2>設定</h2>
+    <fieldset>
+      <legend>山札の位置</legend>
+      <label><input type="radio" name="stockSide" value="left"><span>左上</span></label>
+      <label><input type="radio" name="stockSide" value="right"><span>右上</span></label>
+    </fieldset>
+    <button autofocus>閉じる</button>
   </form>
 </dialog>
 

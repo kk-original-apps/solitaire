@@ -1,6 +1,6 @@
 // 端末の中への保存。
 //
-// 途中のゲームと、終わったゲームの記録を、ブラウザの保存場所（localStorage）に置く。外部には送らない。
+// 途中のゲームと、終わったゲームの記録と、設定を、ブラウザの保存場所（localStorage）に置く。外部には送らない。
 // 保存や読み込みができないとき（ブラウザの設定で止められているときなど）は、例外が起きる。
 
 const Store = (Steps => {
@@ -8,6 +8,7 @@ const Store = (Steps => {
 
   const GAME = 'solitaire.game';
   const RECORDS = 'solitaire.records';
+  const SETTINGS = 'solitaire.settings';
 
   // ---------- 版 ----------
   // 難しさや時間の測り方が変わる変更をしたら、版を1つ増やす。版が違う記録は、そのままでは比べられない。
@@ -71,7 +72,25 @@ const Store = (Steps => {
     return records.filter(other => other.result !== 'skipped' && isPractice(other) === isPractice(record)).length;
   }
 
-  return { VERSION, isPractice, readGame, saveGame, restoreGame, loadRecords, finishGame };
+  // ---------- 設定 ----------
+  //   stockSide  山札を置く側。right：右　left：左
+  const DEFAULT_SETTINGS = { stockSide: 'right' };
+
+  // 保存した設定。まだ変えていないときと、内容がおかしいときは、はじめの設定
+  function loadSettings(storage) {
+    const text = storage.getItem(SETTINGS);
+    try {
+      return JSON.parse(text).stockSide === 'left' ? { stockSide: 'left' } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  }
+  const saveSettings = (storage, settings) => storage.setItem(SETTINGS, JSON.stringify(settings));
+
+  return {
+    VERSION, isPractice, readGame, saveGame, restoreGame, loadRecords, finishGame,
+    DEFAULT_SETTINGS, loadSettings, saveSettings,
+  };
 })(typeof require === 'function' ? require('./steps.js') : Steps);
 
 if (typeof module === 'object') module.exports = Store;    // コマンドラインでテストするとき用

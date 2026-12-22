@@ -157,3 +157,13 @@ dialog button:focus-visible { outline-color: var(--back); }
 dialog dl { display: flex; justify-content: center; gap: 40px; margin: 8px 0 12px; }
 dialog dt { color: #5f5f5f; }
 dialog dd { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+/* 2つのうち1つを選ぶボタン */
+dialog fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 20px; padding: 0; border: 0; }
+dialog legend { margin: 0 auto 8px; padding: 0; color: #5f5f5f; }
+dialog input { position: absolute; opacity: 0; }
+dialog label span { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--felt); color: var(--felt); font-weight: 600; cursor: pointer; }
+dialog label:first-of-type span { border-radius: 8px 0 0 8px; }
+dialog label:last-of-type span { border-radius: 0 8px 8px 0; }
+dialog input:checked + span { background: var(--felt); color: #fff; }
+dialog input:focus-visible + span { outline: 3px solid var(--back); outline-offset: 2px; }

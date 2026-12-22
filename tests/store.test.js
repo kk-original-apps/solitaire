@@ -2,7 +2,7 @@
 {
   const { test, ok, equal, legalMoves } = Tests;
   const { isPractice } = Store;
-  const { readGame, saveGame, restoreGame, loadRecords, finishGame } = Store;
+  const { readGame, saveGame, restoreGame, loadRecords, finishGame, loadSettings, saveSettings } = Store;
 
   // fullにした名前には、空き容量がないときのように書き込めない
   function makeStorage({ full = '' } = {}) {
@@ -56,6 +56,23 @@
       { time: 400 },                                          // 最後の操作より前の時間になっている
     ].map(change => JSON.stringify({ ...good, ...change }))];
     for (const text of broken) equal(restoreGame(text), null, text);
+  });
+
+  // ---------- 設定 ----------
+  test('設定', '山札の位置は、はじめは右で、変えると次からその位置になる', () => {
+    const storage = makeStorage();
+    equal(loadSettings(storage), { stockSide: 'right' }, 'まだ変えていないとき');
+    for (const stockSide of ['left', 'right', 'left']) {
+      saveSettings(storage, { stockSide });
+      equal(loadSettings(storage), { stockSide });
+    }
+  });
+  test('設定', '内容が壊れていたら、はじめの設定に戻す', () => {
+    for (const text of ['', '{', 'null', '3', '[]', '{}', '{"stockSide":"up"}', '{"stockSide":null}']) {
+      const storage = makeStorage();
+      storage.setItem('solitaire.settings', text);
+      equal(loadSettings(storage), { stockSide: 'right' }, text);
+    }
   });
 
   // ---------- 記録 ----------

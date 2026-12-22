@@ -53,12 +53,23 @@
       for (let col = 1; col < 7; col++) ok(xs[col] - xs[col - 1] > w, `${width}×${height}`);
     }
   });
+  test('カードの位置', '山札は選んだ側の端に、めくり札はその隣に、組札は反対側に♠♥♦♣の順で並ぶ', () => {
+    for (const [width, height] of SCREENS) {
+      const right = arrange(oneColumn(3, 5), width, height, 'right'), left = arrange(oneColumn(3, 5), width, height, 'left');
+      const columnsOf = ({ slots }) => [slots.stock, slots.waste, ...slots.foundation].map(slot => slots.tableau.findIndex(({ x }) => x === slot.x) + 1);
+      equal(columnsOf(right), [7, 6, 1, 2, 3, 4], `${width}×${height}で、右に置いたとき`);
+      equal(columnsOf(left), [1, 2, 4, 5, 6, 7], `${width}×${height}で、左に置いたとき`);
+      const rest = ({ w, h, slots, cards }) => [w, h, slots.tableau, cards.slice(0, 8)];
+      equal(rest(right), rest(left), '場札の並びまで変わっています');
+    }
+    equal(arrange(oneColumn(0, 1), 400, 680), arrange(oneColumn(0, 1), 400, 680, 'right'), '何も選んでいなければ、右');
+  });
   test('カードの位置', '遊んでいる途中のどの盤面でも、52枚の表裏と置き場所が正しく描かれる', () => {
     let count = 0;
     for (let deal = 0; deal < 30; deal++) {
       let game = Rules.newGame(deal);
       for (let i = 0; i < 80; i++) {
-        const { cards } = arrange(game, 400, 680);
+        const { cards } = arrange(game, 400, 680, deal % 2 ? 'left' : 'right');
         const faceUp = new Set([...game.waste, ...game.tableau.flatMap(c => c.up)]);
         game.foundation.forEach((n, suit) => { for (let k = 0; k < n; k++) faceUp.add(suit * 13 + k); });
         cards.forEach((card, c) => equal(card.faceUp, faceUp.has(c), `配置${deal}の${Rules.nameOf(c)}の表裏`));
@@ -81,9 +92,14 @@
   // gameのfromにあるカードを、列（1〜7）の横位置まで動かして離したときの行き先。aboutは、そこからのずれ（カードの幅を1とする）
   const place = move => move && (move.to.pile === 'foundation' ? '組札' : `${move.to.col + 1}列目`);
   const column = (number, index = 0) => ({ pile: 'tableau', col: number - 1, index });
+  // 山札が右にあるときと左にあるときの両方で調べ、行き先が同じことも確かめる
   function drop(game, from, target, { right = 0, down = 0 } = {}) {
-    const layout = arrange(game, 400, 680);
-    return place(moveForDrop(game, layout, from, target(layout).x + right * layout.w, target(layout).y + down * layout.w));
+    const [a, b] = ['right', 'left'].map(stockSide => {
+      const layout = arrange(game, 400, 680, stockSide);
+      return place(moveForDrop(game, layout, from, target(layout).x + right * layout.w, target(layout).y + down * layout.w));
+    });
+    equal(a, b, '山札の位置によって、行き先が変わっています');
+    return a;
   }
   const onColumn = number => layout => layout.slots.tableau[number - 1];
   const onSuit = suit => layout => layout.slots.foundation[Rules.SUITS.indexOf(suit)];

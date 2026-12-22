@@ -1,4 +1,4 @@
-// ゲームの画面。盤面を描き、指やマウスの操作をルール（rules.js）に伝え、続きと記録を端末に残す（store.js）。
+// ゲームの画面。盤面を描き、指やマウスの操作をルール（rules.js）に伝え、続きと記録と設定を端末に残す（store.js）。
 
 (() => {
   'use strict';
@@ -12,12 +12,13 @@
   const CLEAR_DELAY = 450;      // 最後の1枚が組札に収まってから、クリア画面を出すまで待つ時間
 
   const $ = id => document.getElementById(id);
-  const board = $('board'), confirmDialog = $('confirmDialog'), clearDialog = $('clearDialog');
+  const board = $('board'), confirmDialog = $('confirmDialog'), clearDialog = $('clearDialog'), settingsDialog = $('settingsDialog');
 
   let game;                     // 今の盤面
   let steps;                    // 配ってから今までの操作と、その時刻（steps.jsの、書く前の形）
   let dealt;                    // 配ったときの版と日時
   let layout;                   // 今の盤面を描く位置
+  let settings;                 // 設定（store.jsの書き方）
 
   const playing = () => steps.length > 0 && !Rules.isWon(game);     // 最初の1手からクリアまでの間か
 
@@ -55,7 +56,7 @@
   // 配り直したときや、画面の大きさが変わったときは、渡さずにすぐ新しい位置へ置く。
   function render(moved = []) {
     const before = moved.length > 0 ? cardElements.map(seenAt) : null, oldLayout = layout;
-    layout = Layout.arrange(game, board.clientWidth, board.clientHeight);
+    layout = Layout.arrange(game, board.clientWidth, board.clientHeight, settings.stockSide);
     board.style.setProperty('--w', `${layout.w}px`);
     board.style.setProperty('--h', `${layout.h}px`);
 
@@ -260,6 +261,18 @@
   }
   $('newGame').addEventListener('click', () => { if (playing()) open(confirmDialog); else nextGame(); });
 
+  // ---------- 設定 ----------
+  // 選んだらすぐ盤面に反映する。設定の画面を閉じるのを待たない
+  $('settings').addEventListener('click', () => {
+    settingsDialog.querySelector(`[value=${settings.stockSide}]`).checked = true;
+    open(settingsDialog);
+  });
+  settingsDialog.addEventListener('change', event => {
+    settings = { stockSide: event.target.value };
+    withStorage(storage => Store.saveSettings(storage, settings));
+    render();
+  });
+
   // ---------- 操作 ----------
   let press = null;             // 押している最中の操作
   let lastTap = { time: -Infinity };
@@ -343,6 +356,7 @@
   }
 
   // ---------- 始める ----------
+  settings = withStorage(Store.loadSettings) ?? Store.DEFAULT_SETTINGS;
   if (!openGame()) save();
   new ResizeObserver(() => { press = null; render(); }).observe(board);     // 画面の大きさが変わったら描き直す
 })();

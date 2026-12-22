@@ -33,7 +33,8 @@ const Layout = (Rules => {
   //   cards    カード52枚それぞれの { x, y, z, faceUp, shown, from }
   //            zは重なりの順番、shownは描く必要があるか、
   //            fromはルールに渡す「動かし方」の元の場所（場札の裏向きのカードはnull）
-  function arrange(game, width, height) {
+  // stockSideは山札を置く側。'right'（右）か'left'（左）
+  function arrange(game, width, height, stockSide = 'right') {
     const w = Math.floor(Math.min(width / (7 + 6 * COLUMN_GAP), height / (ROWS * SHAPE)));
     const h = Math.round(w * SHAPE);
     const pitch = w * (1 + COLUMN_GAP);
@@ -41,11 +42,12 @@ const Layout = (Rules => {
     const columns = Array.from({ length: 7 }, (_, col) => Math.round(left + pitch * col));
     const top = h + Math.round(w * ROW_GAP);
 
-    // 上の段は、左から山札、めくり札、1列あけて組札4か所
+    // 上の段は、山札を置く側の端から、山札、めくり札、1列あけて組札4か所。組札の並びは、どちらの場合も左から♠♥♦♣
+    const onRight = stockSide === 'right';
     const slots = {
-      stock: { x: columns[0], y: 0 },
-      waste: { x: columns[1], y: 0 },
-      foundation: columns.slice(3).map(x => ({ x, y: 0 })),
+      stock: { x: columns[onRight ? 6 : 0], y: 0 },
+      waste: { x: columns[onRight ? 5 : 1], y: 0 },
+      foundation: (onRight ? columns.slice(0, 4) : columns.slice(3)).map(x => ({ x, y: 0 })),
       tableau: columns.map(x => ({ x, y: top })),
     };
 
