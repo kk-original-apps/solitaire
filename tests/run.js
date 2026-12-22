@@ -23,5 +23,6 @@ Tests.run(({ group, name, note, error, done, total }) => {
   if (done === total) {
     console.log(failed ? `${total}項目のうち${failed}項目が不合格` : `${total}項目すべて合格`);
     process.exitCode = failed ? 1 : 0;
+    console.log(`公開の準備：${require('../tools/publish.js').isReady() ? 'できています' : 'まだです。公開の前にtools/publish.jsを実行してください'}`);
   }
 });

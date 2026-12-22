@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- アプリのアイコン。icon-192.pngとicon-512.pngは、この絵をそのまま画像にしたもの。
+       maskable-512.pngは、端末が丸や角丸に切り抜いて使うので、背景の角を丸めず（rxを0に）、下のscale(1.2)を1にして、図柄を中央の円に収めたもの -->
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".38"/>
+  </filter>
+  <rect width="512" height="512" rx="112" fill="#14532d"/>
+  <g transform="translate(256 256) scale(1.2) translate(-256 -256)">
+    <rect x="110" y="110" width="292" height="292" rx="38" fill="#fff" filter="url(#shadow)"/>
+    <g fill="#1c1c1c" transform="translate(127 127) scale(1.18)"><path d="M50 4C43 20 8 40 8 64c0 13 9 21 20 21 8 0 14-4 18-10-1 9-5 16-13 21h34c-8-5-12-12-13-21 4 6 10 10 18 10 11 0 20-8 20-21C92 40 57 20 50 4z"/></g>
+    <g fill="#c4161c" transform="translate(268 129) scale(1.16)"><path d="M50 94C44 82 6 60 6 33 6 17 17 7 30 7c9 0 16 5 20 13C54 12 61 7 70 7c13 0 24 10 24 26 0 27-38 49-44 61z"/></g>
+    <g fill="#c4161c" transform="translate(125 265) scale(1.22)"><path d="M50 3C60 20 74 38 88 50 74 62 60 80 50 97 40 80 26 62 12 50 26 38 40 20 50 3z"/></g>
+    <g fill="#1c1c1c" transform="translate(267 266) scale(1.18)"><circle cx="50" cy="26" r="21"/><circle cx="27" cy="58" r="21"/><circle cx="73" cy="58" r="21"/><path d="M42 40h16v24c1 14 3 24 11 32H31c8-8 10-18 11-32z"/></g>
+  </g>
+</svg>

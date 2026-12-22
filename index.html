@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14532d">
 <title>ソリティア</title>
-<!-- 「?v=」の番号は、公開のたびにreport.htmlと一緒に増やす。ブラウザが前に読んだファイルを使い回して、新旧が混ざるのを防ぐ -->
-<link rel="stylesheet" href="css/style.css?v=6">
+<!-- ホーム画面に置くときの名前とアイコン -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<!-- 「?v=」の番号は、公開の前にtools/publish.jsが増やす。ブラウザが前に読んだファイルを使い回して、新旧が混ざるのを防ぐ -->
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 
@@ -85,15 +88,16 @@
       <label><input type="radio" name="stockSide" value="left"><span>左上</span></label>
       <label><input type="radio" name="stockSide" value="right"><span>右上</span></label>
     </fieldset>
+    <p id="offline" hidden>通信できない場所でも遊べる準備ができています。</p>
     <button autofocus>閉じる</button>
   </form>
 </dialog>
 
-<script src="js/rules.js?v=6"></script>
-<script src="js/stuck.js?v=6"></script>
-<script src="js/layout.js?v=6"></script>
-<script src="js/steps.js?v=6"></script>
-<script src="js/store.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/rules.js?v=7"></script>
+<script src="js/stuck.js?v=7"></script>
+<script src="js/layout.js?v=7"></script>
+<script src="js/steps.js?v=7"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

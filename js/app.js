@@ -486,4 +486,11 @@
   const found = Store.restoreGame(saved);                       // 途中のゲーム。なければnull
   if (found) begin(found); else dealNew();
   new ResizeObserver(() => { press = null; render(); }).observe(board);     // 画面の大きさが変わったら描き直す
+
+  // ---------- オフライン ----------
+  // 公開したページでは、アプリのファイルを端末に残し、通信できないときも開けるようにする（sw.js）。
+  // PCで作っている間（http:）は使わない。直したファイルの代わりに、残しておいた古いファイルが出てくるため
+  const worker = location.protocol === 'https:' ? navigator.serviceWorker : undefined;
+  worker?.register('sw.js').catch(() => {});
+  worker?.ready.then(() => { $('offline').hidden = false; });
 })();
