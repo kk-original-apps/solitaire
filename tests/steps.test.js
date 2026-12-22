@@ -1,7 +1,7 @@
 // 操作と時刻の書き方のテスト
 {
   const { test, ok, equal, legalMoves } = Tests;
-  const { write, read } = Steps;
+  const { write, read, isWritten, tally } = Steps;
 
   const draw = { type: 'draw' }, undo = { type: 'undo' }, quit = { type: 'quit' };
   const move = (from, to) => ({ type: 'move', from, to });
@@ -41,6 +41,15 @@
       ...['S', 'H', 'D', 'C'].map((letter, suit) => [move({ pile: 'foundation', suit }, { pile: 'tableau', col: suit }), letter + 'abcd'[suit]]),
     ];
     for (const [action, expected] of letters) equal(write([{ move: action, at: 0 }]), `0${expected}`);
+  });
+  test('操作と時刻', '書いた文字から、手数と、戻した回数と、やめて終わったかがわかる', () => {
+    for (let deal = 0; deal < 30; deal++) {
+      const { game, steps } = playOut(deal, 200, () => {}), text = write(steps), undos = steps.filter(({ move }) => move === undo).length;
+      ok(isWritten(text), text);
+      equal(tally(text), { moves: game.moves, undos, quit: false }, `配置${deal}`);
+      equal(tally(`${text}7q`), { moves: game.moves, undos, quit: true }, `配置${deal}で、やめたとき`);
+    }
+    equal(tally('31q'), { moves: 0, undos: 0, quit: true }, '1手も動かさなかったとき');
   });
   test('操作と時刻', '書いて読むと、同じ盤面、同じ操作、同じ時刻に戻り、同じところまで「1手戻す」で戻れる', () => {
     let count = 0, groups = 0;

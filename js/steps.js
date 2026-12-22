@@ -81,7 +81,16 @@ const Steps = (Rules => {
     return { game, steps, past };
   }
 
-  return { write, read };
+  // 書き方に合っているか。ルールに反する操作があるかまでは調べない
+  const isWritten = text => /^(\d+([nruq]|[a-gwSHDC][a-gz]))+$/.test(text);
+
+  // 書いた文字から、手数、戻した回数、やめて終わったかを求める。「1手戻す」は、手数を1つ減らす
+  function tally(text) {
+    const all = text.match(/\D+/g), undos = all.filter(letters => letters === LETTERS.undo).length, quit = all[all.length - 1] === LETTERS.quit;
+    return { moves: all.length - (quit ? 1 : 0) - 2 * undos, undos, quit };
+  }
+
+  return { write, read, isWritten, tally };
 })(typeof require === 'function' ? require('./rules.js') : Rules);
 
 if (typeof module === 'object') module.exports = Steps;    // コマンドラインでテストするとき用

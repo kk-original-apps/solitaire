@@ -5,12 +5,16 @@ globalThis.Stuck = require('../js/stuck.js');
 globalThis.Layout = require('../js/layout.js');
 globalThis.Steps = require('../js/steps.js');
 globalThis.Store = require('../js/store.js');
+globalThis.Stats = require('../js/stats.js');
+globalThis.Csv = require('../js/csv.js');
 globalThis.Tests = require('./harness.js');
 require('./rules.test.js');
 require('./stuck.test.js');
 require('./layout.test.js');
 require('./steps.test.js');
 require('./store.test.js');
+require('./stats.test.js');
+require('./csv.test.js');
 
 let failed = 0;
 Tests.run(({ group, name, note, error, done, total }) => {

@@ -24,7 +24,7 @@
 </style>
 </head>
 <body>
-<header id="top"><div class="wrap"><h1 id="summary">テスト中です</h1><p id="detail">数秒かかります。</p></div></header>
+<header id="top"><div class="wrap"><h1 id="summary">テスト中です</h1><p id="detail">PCでは10秒、スマートフォンでは1分くらいかかります。</p></div></header>
 <main class="wrap" id="groups"></main>
 
 <script>
@@ -44,12 +44,16 @@
 <script src="../js/layout.js"></script>
 <script src="../js/steps.js"></script>
 <script src="../js/store.js"></script>
+<script src="../js/stats.js"></script>
+<script src="../js/csv.js"></script>
 <script src="harness.js"></script>
 <script src="rules.test.js"></script>
 <script src="stuck.test.js"></script>
 <script src="layout.test.js"></script>
 <script src="steps.test.js"></script>
 <script src="store.test.js"></script>
+<script src="stats.test.js"></script>
+<script src="csv.test.js"></script>
 <script>
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const summary = document.getElementById('summary'), detail = document.getElementById('detail');

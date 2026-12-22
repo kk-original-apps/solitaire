@@ -2,7 +2,8 @@
 {
   const { test, ok, equal, legalMoves } = Tests;
   const {
-    VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime, loadRecords, finishGame, isRecorded, loadSettings, saveSettings,
+    VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime,
+    RESULTS, loadRecords, finishGame, isRecorded, newRecords, addRecords, loadSettings, saveSettings,
   } = Store;
 
   // fullにした名前には、空き容量がないときのように書き込めない
@@ -104,17 +105,25 @@
   // ---------- 設定 ----------
   test('設定', '山札の位置は、はじめは右で、変えると次からその位置になる', () => {
     const storage = makeStorage();
-    equal(loadSettings(storage), { stockSide: 'right' }, 'まだ変えていないとき');
+    equal(loadSettings(storage).stockSide, 'right', 'まだ変えていないとき');
     for (const stockSide of ['left', 'right', 'left']) {
-      saveSettings(storage, { stockSide });
-      equal(loadSettings(storage), { stockSide });
+      saveSettings(storage, { ...loadSettings(storage), stockSide });
+      equal(loadSettings(storage).stockSide, stockSide);
     }
   });
+  test('設定', '持ち時間は、決めるまでは空で、山札の位置とは別に変えられる', () => {
+    const storage = makeStorage();
+    equal(loadSettings(storage), { stockSide: 'right', limit: null }, 'まだ変えていないとき');
+    saveSettings(storage, { stockSide: 'left' });             // 持ち時間がなかったころの保存内容
+    equal(loadSettings(storage), { stockSide: 'left', limit: null });
+    saveSettings(storage, { ...loadSettings(storage), limit: 3 });
+    equal(loadSettings(storage), { stockSide: 'left', limit: 3 });
+  });
   test('設定', '内容が壊れていたら、はじめの設定に戻す', () => {
-    for (const text of ['', '{', 'null', '3', '[]', '{}', '{"stockSide":"up"}', '{"stockSide":null}']) {
+    for (const text of ['', '{', 'null', '3', '[]', '{}', '{"stockSide":"up"}', '{"stockSide":null,"limit":"3"}', '{"limit":0}', '{"limit":-5}', '{"limit":[1,2]}']) {
       const storage = makeStorage();
       storage.setItem('solitaire.settings', text);
-      equal(loadSettings(storage), { stockSide: 'right' }, text);
+      equal(loadSettings(storage), { stockSide: 'right', limit: null }, text);
     }
   });
 
@@ -139,6 +148,46 @@
     equal(isRecorded(storage, { deal, startedAt }), false, 'まだ何も記録していないとき');
     for (const other of [2, 3, 4]) finishGame(storage, record(other));
     equal([{ deal, startedAt }, { deal, startedAt: startedAt + 1 }, { deal: 5, startedAt }].map(game => isRecorded(storage, game)), [true, false, false]);
+  });
+  test('記録', '結果には、どれも日本語の名前がある', () => {
+    equal(Object.keys(RESULTS), ['cleared', 'stuck', 'quit', 'skipped']);
+  });
+  test('記録', 'ファイルから読んだ記録は、まだない分だけを、終わった順のところに加える', () => {
+    const storage = makeStorage(), show = () => loadRecords(storage).map(({ deal }) => deal);
+    for (const deal of [2, 5, 7]) finishGame(storage, record(deal));
+    const file = [record(8), record(5), record(1, 'skipped'), record(6), record(6), { ...record(2), startedAt: 5, endedAt: 1797900100003 }];
+    equal(newRecords(storage, file).map(({ deal }) => deal), [8, 1, 6, 2]);
+    equal(show(), [2, 5, 7], '調べただけのとき');
+    addRecords(storage, file);
+    equal(show(), [1, 2, 2, 5, 6, 7, 8]);
+    equal(newRecords(storage, file), [], '同じファイルをもう一度読んだとき');
+  });
+  test('記録', 'ファイルから加えても、今ある記録の順番は変わらない', () => {
+    const storage = makeStorage();
+    for (const deal of [4, 2, 6]) finishGame(storage, record(deal));              // 端末の時計を、途中で戻したことがあるとき
+    addRecords(storage, [record(7), record(5), record(3)]);
+    equal(loadRecords(storage).map(({ deal }) => deal), [3, 4, 2, 5, 6, 7]);
+  });
+  test('記録', 'ファイルから加えても、今ある記録は書き換えない', () => {
+    const storage = makeStorage(), mine = record(2);
+    finishGame(storage, mine);
+    addRecords(storage, [{ ...mine, result: 'quit', time: 1 }, record(3)]);
+    equal(loadRecords(storage), [mine, record(3)]);
+    const before = storage.getItem('solitaire.records');
+    addRecords(storage, [{ ...mine, time: 1 }]);
+    equal(storage.getItem('solitaire.records'), before);
+  });
+  test('記録', 'ファイルから加えるときに、これまでの記録を読めないか、空き容量がなければ、何も変えない', () => {
+    for (const text of ['', '[{"won":tr', 'null', '{}']) {
+      const storage = makeStorage();
+      storage.setItem('solitaire.records', text);
+      ok(throws(() => addRecords(storage, [record(1)])), `「${text}」に加えられたことになっています`);
+      equal(storage.getItem('solitaire.records'), text);
+    }
+    const full = makeStorage({ full: 'solitaire.records' });
+    full.values.set('solitaire.records', JSON.stringify([record(1)]));
+    ok(throws(() => addRecords(full, [record(2)])), '加えられたことになっています');
+    equal(loadRecords(full), [record(1)]);
   });
   test('記録', '記録すると、途中のゲームは消える', () => {
     const storage = makeStorage();

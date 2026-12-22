@@ -86,13 +86,15 @@ const Store = (Steps => {
   //   version     配ったときの版
   //   startedAt   配った日時（1970年1月1日からのミリ秒）
   //   endedAt     終わった日時
-  //   result      cleared：クリア　stuck：行き詰まり　quit：途中でやめた　skipped：見送り
+  //   result      結果。次のRESULTSのどれか
   //   time        時間（ミリ秒）。最初の1手から計る
   //   moves       手数
   //   foundation  組札に積めた枚数。クリアなら52
   //   undos       1手戻した回数
   //   stockSide   終わったときの山札の位置（設定の値）。版1の記録にはない
   //   steps       操作と時刻（steps.jsの書き方）
+
+  const RESULTS = { cleared: 'クリア', stuck: '行き詰まり', quit: '途中でやめた', skipped: '見送り' };
 
   const loadRecords = storage => JSON.parse(storage.getItem(RECORDS) ?? '[]');
 
@@ -106,18 +108,37 @@ const Store = (Steps => {
   }
 
   // そのゲームが、もう記録されているか
-  const isRecorded = (storage, { deal, startedAt }) =>
-    loadRecords(storage).some(record => record.deal === deal && record.startedAt === startedAt);
+  const keyOf = ({ deal, startedAt }) => `${deal} ${startedAt}`;
+  const isRecorded = (storage, game) => loadRecords(storage).some(record => keyOf(record) === keyOf(game));
+
+  // 書き出したファイルなどから読んだ記録のうち、まだない分だけを返す
+  function newRecords(storage, records) {
+    const known = new Set(loadRecords(storage).map(keyOf));
+    return records.filter(record => !known.has(keyOf(record)) && known.add(keyOf(record)));
+  }
+
+  // まだない分を、終わった日時の順のところに差し込む。今ある記録は、消したり、書き換えたり、並べ替えたりしない
+  function addRecords(storage, records) {
+    const added = newRecords(storage, records).sort((a, b) => a.endedAt - b.endedAt), all = [];
+    let next = 0;
+    for (const record of loadRecords(storage)) {
+      while (next < added.length && added[next].endedAt < record.endedAt) all.push(added[next++]);
+      all.push(record);
+    }
+    storage.setItem(RECORDS, JSON.stringify([...all, ...added.slice(next)]));
+  }
 
   // ---------- 設定 ----------
   //   stockSide  山札を置く側。right：右　left：左
-  const DEFAULT_SETTINGS = { stockSide: 'right' };
+  //   limit      平均残り時間を計算するときの持ち時間（分）。まだ決めていなければnull
+  const DEFAULT_SETTINGS = { stockSide: 'right', limit: null };
 
-  // 保存した設定。まだ変えていないときと、内容がおかしいときは、はじめの設定
+  // 保存した設定。まだ変えていない項目と、内容がおかしい項目は、はじめの設定にする
   function loadSettings(storage) {
     const text = storage.getItem(SETTINGS);
     try {
-      return JSON.parse(text).stockSide === 'left' ? { stockSide: 'left' } : DEFAULT_SETTINGS;
+      const { stockSide, limit } = JSON.parse(text);
+      return { stockSide: stockSide === 'left' ? 'left' : 'right', limit: limit > 0 && Number.isFinite(limit) ? limit : null };
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -125,7 +146,8 @@ const Store = (Steps => {
   const saveSettings = (storage, settings) => storage.setItem(SETTINGS, JSON.stringify(settings));
 
   return {
-    VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime, loadRecords, finishGame, isRecorded,
+    RECORDS, SETTINGS, VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime,
+    RESULTS, loadRecords, finishGame, isRecorded, newRecords, addRecords,
     DEFAULT_SETTINGS, loadSettings, saveSettings,
   };
 })(typeof require === 'function' ? require('./steps.js') : Steps);

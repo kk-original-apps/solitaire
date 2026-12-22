@@ -1,0 +1,190 @@
+/* 成績の画面。緑のテーブルに置いたカードの下に、白い区画を縦に並べる。スマートフォンの幅に合わせ、PCでも同じ幅で見せる */
+
+:root {
+  color-scheme: only light;     /* スマートフォンのダークモードで、グラフの色を反転させない */
+  --felt: #14532d;              /* ゲームの画面と同じ緑 */
+  --page: #f1f4f0;
+  --surface: #fff;
+  --ink: #191919;
+  --ink-2: #5f5f5f;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --hairline: rgba(11, 11, 11, .12);
+  --recent: #257de0;            /* 直近n回 */
+  --band: rgba(37, 125, 224, .17);      /* 直近n回の95%信頼区間 */
+  --total: #f47230;             /* 通算 */
+  --first: #a6a6a6;             /* 最初のn回 */
+  --each: #bdbdbd;              /* 1回ごとの値 */
+  --good: #006c10;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.6 system-ui, "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+main { max-width: 412px; margin: 0 auto; padding-bottom: 32px; }
+
+h1, h2, h3, p, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
+h1 { font-size: 20px; line-height: 1.3; }
+h2 { font-size: 16px; line-height: 1.4; }
+h3 { font-size: 14px; line-height: 1.5; }
+small { margin-left: 2px; font-size: .6em; font-weight: 600; }
+
+/* ---------- 上の帯と、まとめのカード ---------- */
+header {                        /* 長い画面のどこからでもゲームに戻れるように、上に留めておく */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--felt);
+  color: #fff;
+}
+header .button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+header .button:active { background: rgba(255, 255, 255, .25); }
+header .button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.table { padding: 4px 16px 16px; background: var(--felt); color: #fff; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cards > div { padding: 10px 12px; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.cards dt { font-size: 13px; }
+.cards .sub { color: var(--ink-2); font-size: 12px; }
+.cards .number { font-size: 30px; font-weight: 700; line-height: 1.25; }
+
+/* ---------- 区画 ---------- */
+.panel { margin-top: 8px; padding: 16px; background: var(--surface); }
+.note { margin-top: 8px; color: var(--ink-2); font-size: 12px; }
+.says { margin-top: 12px; font-size: 14px; scroll-margin-bottom: 24px; }     /* 画面の外に出たときに、端に貼り付かない位置まで動かす */
+.says:empty { display: none; }
+
+button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--felt);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--felt);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button.main { background: var(--felt); color: #fff; }
+button:active { background: #e3ebe4; }
+button.main:active { background: #1b6b3a; }
+button:focus-visible { outline: 3px solid var(--recent); outline-offset: 2px; }
+
+/* 横に並んだ中から1つを選ぶ */
+.seg legend { margin-bottom: 6px; padding: 0; color: var(--ink-2); font-size: 13px; }
+.seg .row { display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; border: 1px solid var(--felt); border-radius: 8px; }
+.seg input { position: absolute; opacity: 0; }
+.seg span { display: block; padding: 9px 0; color: var(--felt); font-weight: 600; text-align: center; cursor: pointer; }
+.seg label + label span { border-left: 1px solid var(--felt); }
+.seg input:checked + span { background: var(--felt); color: #fff; }
+.seg input:disabled + span { color: var(--first); cursor: default; }
+.seg input:focus-visible + span { outline: 3px solid var(--recent); outline-offset: -4px; }
+
+/* 縦に並んだ中から1つを選ぶ */
+.choices { margin-top: 12px; }
+.choices legend { padding: 0; font-size: 13px; color: var(--ink-2); }
+.choices label { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--hairline); font-variant-numeric: tabular-nums; cursor: pointer; }
+.choices label:first-child { border-top: 0; }
+.choices input { width: 20px; height: 20px; margin: 0; accent-color: var(--felt); }
+.choices b { width: 3em; }
+
+/* ---------- 表 ---------- */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 0 8px 6px; border-top: 1px solid var(--hairline); font-weight: 400; text-align: right; white-space: nowrap; }
+thead th { border-top: 0; color: var(--ink-2); font-size: 12px; }
+th:first-child, td:first-child { padding-left: 0; text-align: left; }
+
+.growth { margin-top: 16px; line-height: 1.35; }
+.growth tbody th { font-size: 14px; white-space: normal; }
+.growth td:nth-child(3) { font-weight: 700; }
+.growth .up { color: var(--good); font-weight: 600; }
+.growth .error { display: block; color: var(--ink-2); font-size: 12px; font-weight: 400; }
+.growth .wait { color: var(--ink-2); font-size: 12px; white-space: normal; }
+
+.wide { overflow-x: auto; }     /* それでも収まらない幅では、表だけを横に動かせるようにする */
+.log { margin-top: 8px; font-size: 13px; }
+.log td:nth-child(3), .log th:nth-child(3) { padding-left: 10px; text-align: left; }
+.log th, .log td:nth-child(3) { white-space: normal; word-break: keep-all; }     /* 狭い画面では、<wbr>と空白のところで改行する */
+.log .win { font-weight: 700; }
+.log .lose { color: var(--ink-2); }
+
+/* ---------- グラフ ---------- */
+/* グラフの上の数値欄。なぞった回の値に切り替わる */
+.at { margin-top: 8px; color: var(--ink-2); font-size: 13px; }
+.readout { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 4px 0 8px; }
+.readout .name { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.readout .value { font-size: 18px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.readout .value.text { font-size: 13px; font-weight: 600; line-height: 25px; }
+.readout .range { min-height: 17px; color: var(--ink-2); font-size: 12px; line-height: 1.4; white-space: nowrap; }
+
+.key { flex: none; width: 14px; height: 0; border-top: 3px solid; border-radius: 2px; }
+.key.dot { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--each); }
+.key.tick { width: 2px; height: 10px; border: 0; border-radius: 0; background: var(--ink-2); }
+
+svg { display: block; width: 100%; touch-action: pan-y; -webkit-user-select: none; user-select: none; cursor: crosshair; }
+svg:focus-visible { outline: 3px solid var(--recent); outline-offset: 2px; }
+svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* クリアタイムの分布 */
+#shape .seg { margin-top: 12px; }
+.keys { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 12px; color: var(--ink-2); font-size: 12px; }
+.keys span { display: flex; align-items: center; gap: 6px; }
+.keys .key { color: var(--ink); }
+.histogram { margin-top: 16px; }
+.histogram figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.histogram .touched { color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.histogram dl { display: flex; gap: 14px; margin-bottom: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.histogram dl div { display: flex; gap: 5px; }
+.histogram dt { color: var(--ink-2); }
+.histogram dd { font-weight: 700; }
+.slide { margin-top: 12px; color: var(--ink-2); font-size: 13px; }
+.slide input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--felt); }
+.slide div { display: flex; justify-content: space-between; font-size: 12px; }
+
+/* 狭い画面や、ページを拡大しているとき */
+@media (max-width: 359px) {
+  .growth thead th, .growth td { white-space: normal; }
+  .log, .readout .value.text { font-size: 12px; }
+  .log th, .log td { padding-left: 4px; }
+}
+
+/* 終わり方 */
+.ends { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ends i { display: block; height: 14px; border-radius: 0 4px 4px 0; background: var(--felt); }
+.ends b { text-align: right; }
+.ends p { grid-column: 1 / -1; display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--hairline); }
+
+/* ---------- お知らせ ---------- */
+dialog { width: min(340px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; text-align: center; }
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+dialog h2 { margin-bottom: 8px; font-size: 20px; }
+dialog p { margin-bottom: 12px; word-break: auto-phrase; text-wrap: balance; }     /* 言葉の途中で改行しない */
+dialog button { min-height: 48px; margin-top: 8px; }

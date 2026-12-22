@@ -393,7 +393,7 @@
     open(settingsDialog);
   });
   settingsDialog.addEventListener('change', event => {
-    settings = { stockSide: event.target.value };
+    settings = { ...withStorage(Store.loadSettings), stockSide: event.target.value };       // ほかの項目は、成績の画面で変わっていることがある
     withStorage(storage => Store.saveSettings(storage, settings));
     render();
   });
