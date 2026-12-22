@@ -15,10 +15,11 @@
   const board = $('board'), confirmDialog = $('confirmDialog'), clearDialog = $('clearDialog');
 
   let game;                     // 今の盤面
-  let plays;                    // 配ってから今までの動かし方
+  let steps;                    // 配ってから今までの操作と、その時刻（steps.jsの、書く前の形）
+  let dealt;                    // 配ったときの版と日時
   let layout;                   // 今の盤面を描く位置
 
-  const playing = () => plays.length > 0 && !Rules.isWon(game);     // 最初の1手からクリアまでの間か
+  const playing = () => steps.length > 0 && !Rules.isWon(game);     // 最初の1手からクリアまでの間か
 
   // ---------- カードと、カード置き場を作る ----------
   const shape = (id, name = '') => `<svg class="${name}" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -108,8 +109,8 @@
   }
 
   // ---------- 時間 ----------
-  // 最初の1手から計る。別のタブを見ている間や、画面を消している間は止める。
-  let measured = 0;             // ここまでにかかった時間（ミリ秒）
+  // 配った時点から計り、クリアしたら止める。別のタブを見ている間や、画面を消している間も止める。
+  let measured = 0;             // 配ってから今までの時間（ミリ秒）
   let since = null;             // 最後にmeasuredへ足した時刻。止まっている間はnull
 
   function measure() {
@@ -121,8 +122,11 @@
   const startClock = () => { if (since === null) since = performance.now(); };
   const stopClock = () => { measure(); since = null; };
 
+  // 画面と成績に出す時間（ミリ秒）。最初の1手から計る
+  const playTime = () => steps.length > 0 ? measured - steps[0].at : 0;
+
   function timeText() {
-    const seconds = Math.floor(measured / 1000);
+    const seconds = Math.floor(playTime() / 1000);
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
   const showTime = () => { measure(); $('time').textContent = timeText(); };
@@ -131,16 +135,16 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopClock();
-      if (playing()) save();
+      if (!Rules.isWon(game)) save();
     } else {
       catchUp();
-      if (playing()) startClock();
+      if (!Rules.isWon(game)) startClock();
     }
   });
 
   // ---------- 端末への保存 ----------
   let saved = null;             // 最後に読み書きした、途中のゲームの保存内容
-  let recordNumber;             // 最後に終わったゲームの通し番号。記録できなかったらundefined
+  let recordNumber;             // 最後に終わったゲームが何回目か。記録できなかったらundefined
 
   // 保存場所を使う処理。使えなかったら、画面で知らせてundefinedを返す。保存できなくても、遊ぶことはできる
   function withStorage(action) {
@@ -154,30 +158,41 @@
 
   function save() {
     measure();
-    saved = withStorage(storage => Store.saveGame(storage, { deal: game.deal, plays, time: Math.round(measured) })) ?? saved;
+    saved = withStorage(storage => Store.saveGame(storage, { deal: game.deal, ...dealt, time: Math.round(measured), steps })) ?? saved;
   }
 
-  // 終わったゲームを記録する
-  function record(won) {
+  // 終わったゲームを記録する。resultは結果（store.jsの書き方）
+  function record(result) {
     stopClock();
     recordNumber = withStorage(storage => Store.finishGame(storage, {
-      endedAt: Date.now(), won, time: Math.round(measured), moves: game.moves,
+      deal: game.deal, ...dealt, endedAt: Date.now(), result,
+      time: Math.floor(playTime()), moves: game.moves,
       foundation: game.foundation.reduce((sum, count) => sum + count),
       undos: 0,                                                 // 「1手戻す」は、まだない
-      deal: game.deal,
+      steps: Steps.write(steps),
     }));
     if (recordNumber !== undefined) saved = null;
     navigator.storage?.persist?.().catch(() => {});             // 空き容量が減っても消されにくいように、ブラウザに頼む
   }
 
-  // 途中のゲームがあれば続きから、なければ配り直して始める
+  // クリアせずに終えるゲームを記録する
+  function recordUnfinished() {
+    const result = steps.length === 0 ? 'skipped' : Stuck.isStuck(game) ? 'stuck' : 'quit';
+    stopClock();
+    steps.push({ move: { type: 'quit' }, at: measured });
+    record(result);
+  }
+
+  // 途中のゲームがあれば続きから始めて、trueを返す。なければ新しく配って、falseを返す
   function openGame() {
     saved = withStorage(Store.readGame) ?? null;
     const found = Store.restoreGame(saved);
-    if (found) begin(found.game, found.plays, found.time); else startGame();
+    begin(found ?? newDeal());
+    return found !== null;
   }
 
-  // 同じゲームを別のタブで進めていたら、そちらに合わせる
+  // 同じゲームを別のタブで進めていたら、そちらに合わせる。
+  // 別のタブで終わっていたら新しく配るが、すぐには保存しない。保存すると、別のタブに出ているクリア画面が閉じてしまう。
   function catchUp() {
     const latest = withStorage(Store.readGame);
     if (latest === undefined || latest === saved) return;
@@ -189,25 +204,38 @@
   addEventListener('storage', catchUp);
 
   // ---------- ゲームを進める ----------
-  function begin(...from) {
-    [game, plays, measured] = from;
+  const newDeal = () => ({
+    game: Rules.newGame(Rules.randomDealNumber()), steps: [], version: Store.VERSION, startedAt: Date.now(), time: 0,
+  });
+
+  function begin(from) {
+    ({ game, steps } = from);
+    dealt = { version: from.version, startedAt: from.startedAt };
+    measured = from.time;
     since = null;
-    if (playing() && !document.hidden) startClock();
+    if (!document.hidden) startClock();
     render();
   }
-  const startGame = () => begin(Rules.newGame(Rules.randomDealNumber()), [], 0);
+
+  // 新しいゲームへ移る。配ったらすぐ保存し、1手も動かさずに閉じても、次に同じ配置から始まるようにする
+  function nextGame() {
+    if (!Rules.isWon(game)) recordUnfinished();
+    begin(newDeal());
+    save();
+  }
 
   function play(move) {
     const moved = move.type === 'draw' ? game.stock.slice(-1)
       : move.type === 'recycle' ? game.waste
       : Rules.cardsToMove(game, move.from);
+    startClock();                                               // ふつうは動いている。万一止まっていても、ここから計る
+    measure();
     game = Rules.play(game, move);
-    plays.push(move);
+    steps.push({ move, at: measured });
     if (Rules.isWon(game)) {
-      record(true);
+      record('cleared');
       setTimeout(showClear, CLEAR_DELAY);
     } else {
-      startClock();
       save();
     }
     render(moved);
@@ -218,7 +246,8 @@
     $('clearTime').textContent = timeText();
     $('clearMoves').textContent = game.moves;
     $('clearNote').textContent = recordNumber === undefined
-      ? 'このゲームは記録できませんでした。' : `通算${recordNumber}回目のゲームとして記録しました。`;
+      ? 'このゲームは記録できませんでした。'
+      : `${Store.isPractice(dealt) ? '練習' : '通算'}${recordNumber}回目のゲームとして記録しました。`;
     open(clearDialog);
   }
 
@@ -227,13 +256,9 @@
     dialog.showModal();
   }
   for (const dialog of [confirmDialog, clearDialog]) {
-    dialog.addEventListener('close', () => {
-      if (dialog.returnValue !== 'new') return;
-      if (playing()) record(false);                             // 途中でやめたゲームは、負けとして残す
-      startGame();
-    });
+    dialog.addEventListener('close', () => { if (dialog.returnValue === 'new') nextGame(); });
   }
-  $('newGame').addEventListener('click', () => { if (playing()) open(confirmDialog); else startGame(); });
+  $('newGame').addEventListener('click', () => { if (playing()) open(confirmDialog); else nextGame(); });
 
   // ---------- 操作 ----------
   let press = null;             // 押している最中の操作
@@ -318,6 +343,6 @@
   }
 
   // ---------- 始める ----------
-  openGame();
+  if (!openGame()) save();
   new ResizeObserver(() => { press = null; render(); }).observe(board);     // 画面の大きさが変わったら描き直す
 })();

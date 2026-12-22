@@ -2,7 +2,7 @@
 {
   const { test, ok, equal, board, legalMoves } = Tests;
   const { newGame, canPlay, play, isWon, isAllFaceUp } = Rules;
-  const { canFlipMore, isStuck } = Stuck;
+  const { canFlipMore, isStuck, shouldTell } = Stuck;
 
   // ---------- 手で作った盤面 ----------
   // 1列目だけに裏向きのカードがあり、一番手前の♠5を動かせれば1枚めくれる。
@@ -29,7 +29,9 @@
     equal(canFlipMore(board({ columns: ['♠K', '♥2', '♦2', '♥4', '♦4', '♥6', '♦6'] })), 'no', '空いた列がないとき');
   });
   test('行き詰まり', '山札をひととおり見終わるまでは、行き詰まっていても知らせない', () => {
-    ok(!isStuck(board({ columns: ['♠5', '♥9'], stock: '♣2 ♦J', stockSeen: false })), '知らせてしまいます');
+    const seen = board({ columns: ['♠5', '♥9'], stock: '♣2 ♦J' }), unseen = { ...seen, stockSeen: false };
+    equal([isStuck(seen), shouldTell(seen)], [true, true], '見終わった後');
+    equal([isStuck(unseen), shouldTell(unseen)], [true, false], '見終わる前');
   });
   test('行き詰まり', '裏向きのカードが残っていなければ、行き詰まりにはならない', () => {
     ok(!isStuck(board({ columns: ['♠K', '♥K', '♦K', '♣K'], foundation: { '♠': 12, '♥': 12, '♦': 12, '♣': 12 } })), '行き詰まりになっています');
@@ -96,7 +98,7 @@
     let same = 0, stuck = 0;
     for (const { positions } of autoPlays()) for (const { game, answer } of positions) {
       equal(canFlipMore(game), answer, `配置${game.deal}`);
-      equal(isStuck({ ...game, stockSeen: true }), answer === 'no', `配置${game.deal}の知らせ`);
+      equal(isStuck(game), answer === 'no', `配置${game.deal}の知らせ`);
       same++;
       if (answer === 'no') stuck++;
     }

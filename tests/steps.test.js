@@ -1,0 +1,81 @@
+// 操作と時刻の書き方のテスト
+{
+  const { test, ok, equal, legalMoves } = Tests;
+  const { write, read } = Steps;
+
+  const draw = { type: 'draw' }, quit = { type: 'quit' };
+  const move = (from, to) => ({ type: 'move', from, to });
+  const throws = action => { try { action(); return false; } catch { return true; } };
+
+  // 規則正しく手を選んで進めた、操作と時刻の並び。時刻は0.1秒の倍数にする。
+  // 1手ごとに、その盤面でできるすべての動かし方をcheckに渡す
+  function playOut(deal, count, check) {
+    const steps = [];
+    let game = Rules.newGame(deal), at = 0;
+    for (let i = 0; i < count; i++) {
+      const moves = legalMoves(game), chosen = moves[(i * 7 + deal) % moves.length];
+      check(moves);
+      game = Rules.play(game, chosen);
+      at += ((i * 13 + deal) % 60) * 100;
+      steps.push({ move: chosen, at });
+    }
+    return { game, steps };
+  }
+
+  test('操作と時刻', '説明の例のとおりに書かれる', () => {
+    const steps = [{ move: draw, at: 2500 }, { move: draw, at: 3300 }, { move: move({ pile: 'waste' }, { pile: 'tableau', col: 2 }), at: 4700 }];
+    equal(write(steps), '25n8n14wc');
+  });
+  test('操作と時刻', 'すべての置き場所と操作が、決めた記号になる', () => {
+    const letters = [
+      [draw, 'n'], [{ type: 'recycle' }, 'r'], [quit, 'q'],
+      [move({ pile: 'waste' }, { pile: 'foundation' }), 'wz'],
+      [move({ pile: 'tableau', col: 0, index: 3 }, { pile: 'tableau', col: 6 }), 'ag'],
+      [move({ pile: 'tableau', col: 5, index: 0 }, { pile: 'foundation' }), 'fz'],
+      ...['S', 'H', 'D', 'C'].map((letter, suit) => [move({ pile: 'foundation', suit }, { pile: 'tableau', col: suit }), letter + 'abcd'[suit]]),
+    ];
+    for (const [action, expected] of letters) equal(write([{ move: action, at: 0 }]), `0${expected}`);
+  });
+  test('操作と時刻', '書いて読むと、同じ盤面、同じ操作、同じ時刻に戻る', () => {
+    let count = 0, groups = 0;
+    const kinds = new Set();
+    // まとめて動かした枚数を書かなくてよいのは、できる操作どうしの記号が、どの盤面でも重ならないから
+    const check = moves => {
+      const letters = moves.map(move => write([{ move, at: 0 }]));
+      ok(new Set(letters).size === letters.length, `違う操作が、同じ記号になっています：${letters.join(' ')}`);
+    };
+    for (let deal = 0; deal < 150; deal++) {
+      const { game, steps } = playOut(deal, 200, check), text = write(steps);
+      equal(read(deal, text), { game, steps }, `配置${deal}`);
+      for (const { move } of steps) {
+        kinds.add(move.type === 'move' ? `${move.from.pile}→${move.to.pile}` : move.type);
+        if (move.from?.index > 0) groups++;
+      }
+      count += steps.length;
+    }
+    equal([...kinds].sort(), ['draw', 'foundation→tableau', 'recycle', 'tableau→foundation', 'tableau→tableau', 'waste→foundation', 'waste→tableau'], '試した操作の種類');
+    ok(groups > 100, `列の途中から動かした操作が、${groups}個しかありません`);
+    return `${count.toLocaleString()}個の操作で確認`;
+  });
+  test('操作と時刻', '0.1秒より細かい時間は、何手続けても合計がずれない', () => {
+    const steps = Array.from({ length: 24 }, (_, i) => ({ move: draw, at: (i + 1) * 166.6 })), back = read(1, write(steps)).steps;
+    back.forEach(({ at }, i) => ok(at <= steps[i].at && steps[i].at - at < 100, `${i + 1}手目の時刻が、${steps[i].at}から${at}に変わりました`));
+    equal(write(back), write(steps), '読んだものを書き直しても、同じになります');
+  });
+  test('操作と時刻', 'やめた時刻も残り、盤面は変わらない', () => {
+    const { game, steps } = read(3, '10n5n42q');
+    equal([game.moves, steps.length, steps[2]], [2, 3, { move: quit, at: 5700 }]);
+    equal(read(3, '35q').steps, [{ move: quit, at: 3500 }], '1手も動かさなかったとき');
+  });
+  test('操作と時刻', '読めない文字や、ルールに反する操作があれば、例外が起きる', () => {
+    const broken = ['n', '5', '5x', '5n ', ' 5n', '5n5', '-5n', '5nn', '5zz', '5az5', 'null',
+      '5r',                                      // 山札が残っているのに戻している
+      '5n'.repeat(25),                           // 24枚しかない山札を25回めくっている
+      '5Sa',                                     // 空の組札から動かしている
+      '5ab5ab5ab5ab5ab5ab5ab5ab',                // 置けないカードを動かしている
+    ];
+    for (const text of broken) ok(throws(() => read(1, text)), `「${text}」を読めたことになっています`);
+    ok(throws(() => read(-1, '5n')), '正しくない配置の番号を読めたことになっています');
+    equal(read(1, '').steps, [], 'まだ1手も動かしていないとき');
+  });
+}

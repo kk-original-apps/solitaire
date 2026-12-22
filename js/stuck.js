@@ -147,15 +147,15 @@ const Stuck = (Rules => {
     return flipped ? 'yes' : 'no';
   }
 
+  // 行き詰まっているか。裏向きのカードがもうなければ、必ずクリアできるので、行き詰まりではない。
+  // 調べきれなかったときも、間違って行き詰まりとしないように「行き詰まりではない」とする。
+  const isStuck = (game, limit) => !Rules.isAllFaceUp(game) && canFlipMore(game, limit) === 'no';
+
   // 行き詰まりを知らせるべきか。
   // 山札をひととおり見終わるまでは、まだ見ていないカードのことを教えてしまうので、知らせない。
-  // 調べきれなかったときも、間違った知らせを出さないように「行き詰まりではない」とする。
-  function isStuck(game, limit) {
-    if (!game.stockSeen || Rules.isAllFaceUp(game)) return false;
-    return canFlipMore(game, limit) === 'no';
-  }
+  const shouldTell = (game, limit) => game.stockSeen && isStuck(game, limit);
 
-  return { canFlipMore, isStuck };
+  return { canFlipMore, isStuck, shouldTell };
 })(typeof require === 'function' ? require('./rules.js') : Rules);
 
 if (typeof module === 'object') module.exports = Stuck;    // コマンドラインでテストするとき用

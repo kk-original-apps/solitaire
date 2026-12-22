@@ -3,61 +3,75 @@
 // 途中のゲームと、終わったゲームの記録を、ブラウザの保存場所（localStorage）に置く。外部には送らない。
 // 保存や読み込みができないとき（ブラウザの設定で止められているときなど）は、例外が起きる。
 
-const Store = (Rules => {
+const Store = (Steps => {
   'use strict';
 
   const GAME = 'solitaire.game';
   const RECORDS = 'solitaire.records';
 
+  // ---------- 版 ----------
+  // 難しさや時間の測り方が変わる変更をしたら、版を1つ増やす。版が違う記録は、そのままでは比べられない。
+  //   1  「1手戻す」と「自動で仕上げ」がない
+  const VERSION = 1;
+  const OFFICIAL = 2;                                       // 正式な記録を始める版。それより前は「練習」とする
+  const isPractice = ({ version }) => !(version >= OFFICIAL);
+
   // ---------- 途中のゲーム ----------
-  // 盤面そのものではなく、次の3つを文字にして残す。
-  //   deal     配置の番号
-  //   plays    配ってから今までの動かし方。古い順
-  //   time     かかった時間（ミリ秒）
+  // 盤面そのものではなく、次の5つを文字にして残す。
+  //   deal       配置の番号
+  //   version    配ったときの版
+  //   startedAt  配った日時（1970年1月1日からのミリ秒）
+  //   time       配ってからの時間（ミリ秒）。画面を見ていない間は含まない
+  //   steps      操作と時刻（steps.jsの書き方）
 
   const readGame = storage => storage.getItem(GAME);        // 途中のゲームがなければnull
 
   // 残した文字を返す
-  function saveGame(storage, { deal, plays, time }) {
-    const text = JSON.stringify({ deal, plays, time });
+  function saveGame(storage, { deal, version, startedAt, time, steps }) {
+    const text = JSON.stringify({ deal, version, startedAt, time, steps: Steps.write(steps) });
     storage.setItem(GAME, text);
     return text;
   }
 
-  // 同じ番号で配り直し、同じ順に動かして、残したときの盤面に戻す。
-  // 途中のゲームがないときと、内容がおかしいとき（ルールに反する動かし方があるときも含む）はnull。
+  // 残した文字から、保存したときの盤面と操作の並びに戻す。
+  // 途中のゲームがないときと、内容がおかしいとき（ルールに反する操作があるときも含む）はnull。
   function restoreGame(text) {
     try {
-      const { deal, plays, time } = JSON.parse(text);
-      if (!Number.isFinite(time) || time < 0) return null;
-      return { game: plays.reduce((game, move) => Rules.play(game, move), Rules.newGame(deal)), plays, time };
+      const { deal, version, startedAt, time, steps: written } = JSON.parse(text);
+      const { game, steps } = Steps.read(deal, written);
+      const last = steps.length > 0 ? steps[steps.length - 1].at : 0;
+      if (!Number.isFinite(time) || time < last) return null;
+      return { game, steps, version, startedAt, time };
     } catch {
       return null;
     }
   }
 
   // ---------- 終わったゲームの記録 ----------
-  // 1回ごとの記録を、古い順に並べる。並んだ順番が、そのまま通し番号（通算試行回数）になる。
-  //   endedAt     終わった日時（1970年1月1日からのミリ秒）
-  //   won         クリアしたか
-  //   time        時間（ミリ秒）
+  // 1回ごとの記録を、古い順に並べる。
+  //   deal        配置の番号
+  //   version     配ったときの版
+  //   startedAt   配った日時（1970年1月1日からのミリ秒）
+  //   endedAt     終わった日時
+  //   result      cleared：クリア　stuck：行き詰まり　quit：途中でやめた　skipped：見送り
+  //   time        時間（ミリ秒）。最初の1手から計る
   //   moves       手数
   //   foundation  組札に積めた枚数。クリアなら52
   //   undos       1手戻した回数
-  //   deal        配置の番号
+  //   steps       操作と時刻（steps.jsの書き方）
 
   const loadRecords = storage => JSON.parse(storage.getItem(RECORDS) ?? '[]');
 
-  // 記録を1件加えて、途中のゲームを消す。加えた記録の通し番号を返す。
+  // 記録を1件加えて、途中のゲームを消す。何回目の試行になったかを返す（練習と正式な記録は別に数え、見送りは数えない）。
   // これまでの記録を読めないときは、例外が起きて何も書き込まない。前の記録を上書きして失わないようにするため。
   function finishGame(storage, record) {
     const records = [...loadRecords(storage), record];
     storage.setItem(RECORDS, JSON.stringify(records));
     storage.removeItem(GAME);
-    return records.length;
+    return records.filter(other => other.result !== 'skipped' && isPractice(other) === isPractice(record)).length;
   }
 
-  return { readGame, saveGame, restoreGame, loadRecords, finishGame };
-})(typeof require === 'function' ? require('./rules.js') : Rules);
+  return { VERSION, isPractice, readGame, saveGame, restoreGame, loadRecords, finishGame };
+})(typeof require === 'function' ? require('./steps.js') : Steps);
 
 if (typeof module === 'object') module.exports = Store;    // コマンドラインでテストするとき用

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>成績レポートの見本</title>
-<meta name="claude:search" content="スマートフォン向けソリティア（クロンダイク）の成績レポート画面の見本。架空の120回分の記録から、勝率、クリアタイム、手数の推移を、通算試行回数を横軸にした折れ線グラフで示す。「直近」に含める回数を10回、30回、50回で切り替え、グラフをなぞって各回の値を読む。緑のテーブルに白いカードを並べたような見た目の、成長記録ダッシュボード。">
+<meta name="claude:search" content="スマートフォン向けソリティア（クロンダイク）の成績レポート画面の見本。自動プレイヤーに600回遊ばせた記録から、平均残り時間、1時間あたりのクリア数、勝率、クリアタイム、手数の推移を、95%信頼区間の帯を付けた折れ線グラフで示す。クリアタイムのヒストグラムには正規分布の曲線を重ね、つまみで過去にさかのぼって形の変化を見る。緑のテーブルに白いカードを並べたような見た目の、成長記録ダッシュボード。">
 <style>
   :root {
     color-scheme: light;
@@ -16,29 +16,33 @@
     --grid: #e7e7e7;
     --axis: #c2c2c2;
     --hairline: rgba(11, 11, 11, .12);
-    --recent: #257de0;      /* 直近N回 */
+    --recent: #257de0;      /* 直近n回 */
+    --band: #dae9fa;        /* 直近n回の95%信頼区間 */
     --total: #f47230;       /* 通算 */
+    --first: #a6a6a6;       /* 最初のn回 */
     --each: #bdbdbd;        /* 1回ごとの値 */
     --good: #006c10;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
   body {
     margin: 0; background: var(--page); color: var(--ink);
     font: 15px/1.6 system-ui, "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
   }
   main { max-width: 412px; margin: 0 auto; padding-bottom: 32px; }
-  h1, h2, p, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
+  h1, h2, h3, p, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
   h1 { font-size: 20px; line-height: 1.3; }
   h2 { font-size: 16px; line-height: 1.4; }
+  h3 { font-size: 14px; line-height: 1.5; }
   small { font-size: .6em; font-weight: 600; margin-left: 2px; }
 
-  /* 上段: 緑のテーブルに並べた4枚のカード */
+  /* 上段: 緑のテーブルに並べた6枚のカード */
   .table { background: var(--felt); color: #fff; padding: 16px; }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .tag { font-size: 12px; line-height: 1.5; padding: 1px 8px; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
   .cards > div { background: var(--surface); color: var(--ink); border-radius: 8px; padding: 10px 12px; }
-  .cards dt, .cards .sub { font-size: 13px; color: var(--ink-2); }
+  .cards dt { font-size: 13px; }
+  .cards .sub { font-size: 12px; color: var(--ink-2); }
   .cards .num { font-size: 30px; font-weight: 700; line-height: 1.25; }
 
   .panel { background: var(--surface); margin-top: 8px; padding: 16px; }
@@ -46,24 +50,28 @@
   .panel .tag { color: var(--ink-2); }
   .note { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
 
-  /* 「直近」の回数の切り替え */
+  /* 回数の切り替え */
   .seg legend { font-size: 13px; color: var(--ink-2); padding: 0; margin-bottom: 6px; }
   .seg .row { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--felt); border-radius: 8px; overflow: hidden; }
   .seg input { position: absolute; opacity: 0; }
   .seg span { display: block; text-align: center; padding: 9px 0; font-weight: 600; color: var(--felt); }
   .seg label + label span { border-left: 1px solid var(--felt); }
   .seg input:checked + span { background: var(--felt); color: #fff; }
+  .seg input:disabled + span { color: var(--first); }
   .seg input:focus-visible + span { outline: 3px solid var(--recent); outline-offset: -4px; }
 
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { padding: 8px 0 8px 6px; text-align: right; border-top: 1px solid var(--hairline); font-weight: 400; white-space: nowrap; }
   thead th { border-top: 0; font-size: 12px; color: var(--ink-2); }
   th:first-child, td:first-child { text-align: left; padding-left: 0; }
-  .growth { margin-top: 16px; }
+  .growth { margin-top: 16px; line-height: 1.35; }
+  .growth tbody th { white-space: normal; font-size: 14px; }
   .growth td:nth-child(3) { font-weight: 700; }
   .growth .up { color: var(--good); font-weight: 600; }
+  .growth .wide { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); }
   .growth .wait { font-size: 12px; color: var(--ink-2); white-space: normal; }
   .log { font-size: 13px; margin-top: 8px; }
+  .log td:nth-child(3), .log th:nth-child(3) { text-align: left; padding-left: 10px; }
   .log .win { font-weight: 700; }
   .log .lose { color: var(--ink-2); }
 
@@ -73,11 +81,35 @@
   .read .name { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .read .val { font-size: 18px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
   .read .val.text { font-size: 13px; line-height: 25px; font-weight: 600; }
+  .read .range { font-size: 12px; line-height: 1.4; color: var(--ink-2); min-height: 17px; white-space: nowrap; }
   .key { width: 14px; height: 0; border-top: 3px solid; border-radius: 2px; flex: none; }
   .key.dot { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--each); }
+  .key.tick { width: 2px; height: 10px; border: 0; background: var(--ink-2); border-radius: 0; }
   svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
   svg:focus-visible { outline: 3px solid var(--recent); outline-offset: 2px; }
   svg text { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* クリアタイムの分布 */
+  #shape .seg { margin-top: 12px; }
+  .keys { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 12px; font-size: 12px; color: var(--ink-2); }
+  .keys span { display: flex; align-items: center; gap: 6px; }
+  .keys .key { color: var(--ink); }
+  .hist { margin-top: 16px; }
+  .hist .head { align-items: baseline; }
+  .hist .touched { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+  .hist dl { display: flex; gap: 14px; font-size: 13px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+  .hist dt { color: var(--ink-2); }
+  .hist dl div { display: flex; gap: 5px; }
+  .hist dd { font-weight: 700; }
+  .slide { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+  .slide input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--felt); }
+  .slide div { display: flex; justify-content: space-between; font-size: 12px; }
+
+  /* 終わり方 */
+  .ends { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; margin-top: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ends i { display: block; height: 14px; background: var(--felt); border-radius: 0 4px 4px 0; }
+  .ends b { text-align: right; }
+  .ends .skip { grid-column: 1 / -1; border-top: 1px solid var(--hairline); padding-top: 8px; display: flex; justify-content: space-between; }
 
   button { font: inherit; font-weight: 600; width: 100%; margin-top: 12px; padding: 10px; border-radius: 8px; border: 1px solid var(--felt); background: var(--surface); color: var(--felt); cursor: pointer; }
   button:focus-visible { outline: 3px solid var(--recent); outline-offset: 2px; }
@@ -86,7 +118,7 @@
 <body>
 <main>
   <header class="table">
-    <div class="bar"><h1>成績</h1><span class="tag">見本：数字は架空です</span></div>
+    <div class="bar"><h1>成績</h1><span class="tag">見本：自動プレイヤーの記録</span></div>
     <dl class="cards" id="cards"></dl>
   </header>
 
@@ -94,7 +126,7 @@
     <fieldset class="seg">
       <legend>「直近」に含める回数</legend>
       <div class="row">
-        <label><input type="radio" name="n" value="10" checked><span>10回</span></label>
+        <label><input type="radio" name="n" value="10"><span>10回</span></label>
         <label><input type="radio" name="n" value="30"><span>30回</span></label>
         <label><input type="radio" name="n" value="50"><span>50回</span></label>
       </div>
@@ -103,137 +135,231 @@
       <thead><tr><th scope="col">どれだけ伸びたか</th><th scope="col" id="gFirst"></th><th scope="col" id="gLast"></th><th scope="col">変化</th></tr></thead>
       <tbody id="growth"></tbody>
     </table>
+    <p class="note">「±」と、下のグラフの薄い青の帯は、95%信頼区間です。緑の変化は、偶然だけでは説明しにくい伸びです。</p>
   </section>
 
   <div id="charts"></div>
 
+  <section class="panel" id="shape">
+    <div class="head"><h2>クリアタイムの分布</h2><span class="tag">見本</span></div>
+    <fieldset class="seg">
+      <legend>1つの分布に含めるクリアの回数</legend>
+      <div class="row">
+        <label><input type="radio" name="h" value="50"><span>50回</span></label>
+        <label><input type="radio" name="h" value="100"><span>100回</span></label>
+        <label><input type="radio" name="h" value="0"><span>すべて</span></label>
+      </div>
+    </fieldset>
+    <p class="keys"><span><i class="key"></i>平均と分散が同じ正規分布</span><span><i class="key tick"></i>途中でやめた時間</span></p>
+    <div id="hists"></div>
+    <div class="slide" id="slide">
+      <label for="hEnd">下の分布を、過去にさかのぼる</label>
+      <input type="range" id="hEnd" step="1">
+      <div><span>最初</span><span>最新</span></div>
+    </div>
+    <p class="note" id="shapeNote"></p>
+  </section>
+
+  <section class="panel">
+    <div class="head"><h2>終わり方と見送り</h2><span class="tag">見本</span></div>
+    <div class="ends" id="ends"></div>
+    <p class="note" id="endsNote"></p>
+  </section>
+
   <section class="panel">
     <div class="head"><h2>1回ごとの記録</h2><span class="tag">見本</span></div>
     <table class="log">
-      <thead><tr><th scope="col">回</th><th scope="col">日付</th><th scope="col">結果</th><th scope="col">時間</th><th scope="col">手数</th><th scope="col">戻した回数</th></tr></thead>
+      <thead><tr><th scope="col">回</th><th scope="col">日付</th><th scope="col">結果（組札の枚数）</th><th scope="col">時間</th><th scope="col">手数</th><th scope="col">戻した回数</th></tr></thead>
       <tbody id="log"></tbody>
     </table>
     <button type="button" id="more"></button>
-    <button type="button" id="csv">CSVで書き出す</button>
-    <p class="note" id="csvNote" role="status"></p>
+    <button type="button" data-says="見本なので保存はしません。実際のアプリでは、全記録をCSVファイルとして保存します。">CSVで書き出す</button>
+    <button type="button" data-says="見本なので読み込みません。実際のアプリでは、書き出したCSVファイルから記録を元に戻します。">CSVを読み込む</button>
+    <button type="button" data-says="見本なので切り替わりません。実際のアプリでは、正式な記録を始める前の「練習」の記録に切り替わります。">練習の記録を見る</button>
+    <p class="note" id="says" role="status"></p>
   </section>
 </main>
 
 <script>
 'use strict';
-// ---------- 架空のデータ（少しずつ上達していく人の120回分） ----------
-function makeSample(count) {
-  let a = 1095;                                 // 乱数の種。毎回同じ見本になる（運の偏りや外れ値が少ない経過を選んだ）
-  const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
-  const day = new Date(2027, 0, 4), games = [];
-  let left = 3;
-  for (let i = 1; i <= count; i++) {
-    if (left-- <= 0) { day.setDate(day.getDate() + 1 + (rnd() < .2 ? 1 : 0)); left = 1 + Math.floor(rnd() * 4); }
-    games.push({
-      no: i, date: `${day.getMonth() + 1}/${day.getDate()}`,
-      win: rnd() < .32 + .36 * Math.pow(i / count, .8),
-      sec: Math.round(560 * Math.exp(-.0055 * i) * Math.exp(.2 * normal())),
-      moves: Math.round(126 + 50 * Math.exp(-i / 50) + 12 * normal()),
-      undo: Math.max(0, Math.round(12 * Math.exp(-i / 90) + 2.5 * normal())),
-      deal: 100000 + Math.floor(rnd() * 900000),
-    });
-  }
-  return games;
-}
-const games = makeSample(120);
+{
+// ---------- 見本の記録 ----------
+// 少しずつ上達する自動プレイヤーに600回遊ばせたもの。長引くと、ときどき途中でやめる。
+// 1つが1ゲームで、cはクリア、sは行き詰まり、qは途中でやめた、kは見送り。前の+の数だけ日付が進む。
+// 数字は順に、時間（秒）、手数、1手戻した回数、組札に積めた枚数（クリアは52枚なので省く）。
+const LOG = `
+q295.131.7.6 q337.100.6.10 s216.102.7.7 +s318.125.6.9 q247.122.8.8 s218.112.5.4 s276.90.7.5 +s179.86.6.8 s402.134.6.10 q257.81.6.7 c378.130.6 q284.106.6.13 q201.93.6.10
++q364.125.7.22 q276.96.7.16 c420.107.5 c301.103.7 q204.109.6.7 q210.111.6.10 ++s402.142.7.10 c271.112.6 k c201.100.5 k ++c402.120.7 s367.141.5.3 c471.139.5 s194.96.6.10 q267.94.6.12
+k +s171.85.7.10 c321.74.4 c307.83.5 c185.66.5 +c288.105.5 c306.98.5 k c325.94.6 q455.109.5.18 c348.171.4 +s200.100.7.7 q378.133.6.6 s256.114.5.11 s463.110.5.9 c326.94.6 k
++q208.87.7.6 s272.103.6.18 q242.98.4.9 q174.112.7.5 ++q288.90.6.17 s198.97.5.1 q396.129.5.7 +q257.119.7.11 s362.122.4.10 q314.112.5.14 q231.110.5.7 +s263.101.4.4 c315.131.7
+q254.95.6.11 c391.116.5 q289.102.6.11 +k s256.90.5.8 q402.126.4.11 +s232.86.5.5 q213.114.4.20 c405.106.6 s174.95.4.13 +c284.121.4 c324.114.6 k c361.105.4 q325.101.4.16 c441.104.4
++s181.89.5.8 s210.73.6.5 q276.122.6.10 s166.86.6.3 s188.126.6.0 s238.95.5.5 +s248.89.4.13 q330.123.4.17 s319.91.5.14 c213.91.3 q323.107.3.8 s228.76.5.5 +c236.70.4 s339.115.6.12
+q211.82.4.9 s296.116.4.13 +s209.97.5.4 c529.137.6 c222.86.6 k +q188.100.5.7 s225.101.3.10 s174.100.5.6 +c218.78.5 c323.126.5 s294.114.5.7 s258.145.4.13 +s253.113.4.11 q340.121.4.7
+c440.138.4 c222.88.4 q376.113.5.18 +c239.88.3 s168.88.4.1 c514.133.6 +c407.102.5 c384.131.4 q232.113.3.15 c323.123.5 ++c182.75.3 s312.113.3.4 c291.119.3 c280.84.4 ++q247.95.5.20
+c313.103.4 k c267.99.4 q344.115.5.9 s118.84.5.2 +c499.127.3 s260.118.3.8 q186.81.3.5 +s264.125.5.4 s186.87.4.12 c253.103.5 c326.136.4 q262.118.4.14 +c337.108.3 s327.95.4.4
+c258.100.4 c288.117.3 s168.98.3.13 +s269.102.5.15 c274.82.5 q280.105.4.12 ++c192.93.5 s236.91.3.13 c322.107.5 s253.106.4.23 +k c347.144.3 q311.104.4.16 +s190.91.5.6 s367.153.3.6
+s209.97.3.5 s232.114.3.21 c271.90.5 +k s181.92.2.9 c170.67.4 +k c175.88.4 s229.107.4.10 k +s305.114.4.8 q196.89.3.12 q294.94.4.10 s111.77.3.5 s405.111.3.13 c196.78.4 +s215.111.3.25
+s282.98.4.15 c298.102.3 c283.119.4 s257.114.5.10 k +c324.124.5 q298.91.3.16 q336.140.4.12 +s306.116.4.6 c280.97.4 k c353.104.4 s315.116.2.9 q221.108.3.5 +s206.99.3.13 k c195.109.2
++q221.80.3.7 k s322.98.3.20 +k k c439.139.3 q345.108.5.24 c151.95.4 c185.74.4 +c287.102.2 s308.98.5.21 k +q338.93.2.21 c237.84.3 c184.64.2 q181.98.4.6 c213.77.4 +s223.92.4.5
+q213.109.4.9 c275.98.2 +q172.93.2.20 c354.91.2 c194.92.4 s221.93.3.18 s299.98.4.17 +c290.107.2 q190.92.3.9 c250.99.3 q148.91.4.5 ++s171.119.3.7 s195.99.3.6 c243.93.2 s223.86.4.12
+q154.92.3.12 +s145.79.4.11 s223.126.4.9 c233.127.2 q250.126.2.22 +c220.105.3 s219.132.3.3 s241.106.2.15 c346.108.4 +c372.94.3 c289.104.3 s179.118.2.10 s187.92.4.16 q286.113.2.36
++c189.78.4 c271.75.1 c206.113.2 s229.88.2.10 ++q274.112.4.16 s190.94.3.13 c226.116.1 +c474.163.3 s346.109.2.16 q191.87.3.7 +c337.114.3 c233.65.2 c167.93.2 c471.116.1 c314.91.3
+q152.95.1.10 +q309.112.3.12 s125.87.2.5 c188.101.3 q293.96.3.12 c244.105.3 +c220.88.2 q205.126.2.11 q172.96.1.5 +s270.129.1.5 s274.90.2.10 q273.96.1.11 +s241.104.3.6 c343.109.2
+c244.90.2 s335.124.3.11 +s241.111.2.6 s167.91.1.13 k s324.131.2.17 +c268.107.2 q329.103.3.7 s190.90.2.8 c204.93.3 +s141.95.4.4 s212.101.1.9 q245.124.3.10 k +s159.107.4.10
+s163.81.2.5 q202.104.2.9 ++q225.107.4.22 s197.80.3.7 s252.100.1.9 s333.91.2.12 q171.130.3.9 +s179.92.3.11 s223.97.2.7 s281.97.2.13 s240.102.3.13 +q162.99.2.10 c243.94.3 s168.104.2.6
+c233.81.3 q215.106.2.18 ++q310.96.2.26 c265.107.3 c255.85.3 q250.111.1.13 q225.92.4.18 s225.117.2.6 +s195.93.3.14 c268.101.3 q280.116.3.33 ++c186.105.1 s261.91.1.9 s219.99.2.1
++s258.93.3.13 s261.99.1.14 c318.107.3 +c231.91.1 s224.97.3.9 s226.93.2.4 s179.86.1.15 s128.79.3.9 q151.98.3.10 +c258.97.1 s207.91.3.23 c310.108.2 q264.96.1.13 c146.74.2 s199.106.1.7
++c135.56.2 q268.93.1.9 q180.102.2.8 k c261.117.2 s243.99.1.14 +s158.100.3.6 k c119.59.1 c180.90.3 c204.68.1 +s286.114.2.10 q131.89.2.11 q145.81.1.9 q291.115.1.35 +k s158.74.2.5
+s155.82.2.6 +c185.97.2 q231.100.3.33 c207.96.3 s200.94.1.6 s119.97.2.3 s159.87.1.5 +c202.81.3 q206.128.2.17 c263.112.2 c361.111.3 ++q226.106.1.40 k s176.87.2.16 c196.89.1
+s124.85.1.5 ++s196.89.2.7 c208.89.2 c196.102.3 s175.79.2.4 q181.99.2.21 q230.103.2.15 +s128.80.3.5 q249.108.2.30 k ++c219.116.2 c275.88.2 q321.136.1.19 c165.67.0 +k k s200.112.1.6
+c200.100.1 ++q176.85.1.10 q185.95.3.10 q284.99.3.6 c232.117.1 c268.110.1 +c215.102.1 s120.79.3.15 q164.92.3.6 ++q197.86.1.13 c252.80.2 s182.131.2.9 s157.97.1.5 c254.86.2
+q291.108.3.26 +s136.81.1.10 c186.83.3 c387.111.3 c202.95.1 c170.96.2 s173.80.0.8 +c283.119.0 s221.89.2.12 q204.107.1.10 q225.96.1.22 c273.109.1 s156.74.1.7 +c260.125.3 s316.99.2.7
+q160.84.2.13 s241.132.3.1 c245.92.1 s205.91.1.7 +k s168.96.2.8 q218.91.2.8 k s144.87.1.5 c239.69.2 +c186.97.1 c111.53.1 q184.91.2.13 +s237.98.1.11 c300.128.3 s156.94.2.6
++s188.96.1.14 q141.84.3.12 s128.78.0.2 q187.99.2.10 +c178.89.1 s186.81.1.9 k s216.104.1.3 c180.105.3 s159.105.0.6 +c279.91.0 s223.96.2.9 s205.96.2.12 c309.95.3 q162.102.2.7
++c244.93.2 s72.83.3.8 s235.84.1.6 c191.95.1 s117.77.1.4 q193.95.1.25 +k c281.106.2 c275.90.0 k s212.112.2.22 ++c235.109.2 q312.124.2.11 c328.95.3 s201.90.1.4 +k s136.86.1.9
+q181.104.1.9 c253.102.0 c449.135.1 s160.106.3.4 +s154.133.2.3 s259.116.3.8 c176.78.1 +q273.88.3.28 s130.76.3.3 s315.130.0.8 +s172.91.3.7 s117.81.2.8 c233.104.1 +c229.91.0
+q291.103.0.11 s212.93.2.3 k s188.95.0.15 c130.80.2 +q221.87.2.13 s201.75.1.6 s154.106.1.9 s143.94.0.9 +k s152.93.2.4 q130.107.0.7 c304.93.1 +q255.100.1.27 q244.94.2.21 q159.100.1.17
+s288.85.1.8 s222.112.2.8 +s284.105.2.28 s206.134.3.5 s238.82.2.13 q137.126.2.9 ++q307.115.3.10 s152.73.3.12 k +s155.88.2.5 q235.89.0.18 q162.91.3.8 s131.85.2.11 s143.86.2.7
+q302.106.2.34 +q183.87.0.9 s224.100.2.5 c325.106.0 s235.82.2.4 +q156.82.1.12 c315.146.1 c219.98.2 s166.91.2.12 ++s275.89.3.4 c273.76.2 c191.113.0 q119.116.3.7 c220.91.1 +k
+q109.104.1.7 q125.103.2.14 s176.78.2.5 s164.94.1.7 k +c214.74.1 c201.108.1 c134.82.1 s196.82.0.12 q132.87.1.9 +q258.87.0.21 q139.91.0.12 s138.94.2.7 c212.114.1 +q156.100.3.11
+s176.71.0.7 c130.82.1 ++s218.79.1.7 s153.94.1.9 c167.90.1 s325.95.1.7 +c187.104.3 c214.86.2 c174.70.0 c103.51.2 s188.101.0.18 c207.90.1 +k c226.89.0 s176.95.0.17 +c211.94.2
+s142.85.2.6 q300.131.0.8 q297.118.2.15 k s231.99.2.19 +c174.106.2 c222.82.1 c398.93.1 k +c158.97.0 c228.99.0 q198.94.1.15 +s137.75.0.10 q317.106.2.25 s167.105.2.12 q220.99.1.15
+c289.89.0 +c206.107.0 s263.113.0.9 c133.62.2 +s258.83.2.11 q266.96.0.13 k s190.109.2.9 +s213.86.2.4 s153.71.2.5 s149.88.0.8 +s145.86.1.3 c251.76.0 s171.103.1.4 s160.102.2.10
+++q187.101.2.12 s162.91.0.8 s206.88.2.8 s152.79.0.5 c314.128.2 q143.86.1.10 +s166.96.0.7 s209.107.1.8 q240.92.0.10 s158.93.0.18 +c214.100.2 s171.78.2.8 q145.91.2.6 s133.77.2.2
+s198.82.0.8 s128.94.0.9 +k c173.78.2 q238.94.2.30 s188.83.0.6 +q178.104.1.10 s160.92.2.7 s154.93.1.6 s209.89.0.13 s162.94.0.8 +q172.92.0.14 c147.66.2 s146.81.1.9 +k s182.94.1.11
+c194.86.1 c154.80.1 q196.88.2.17 s250.96.1.14 +c184.81.0 s191.89.2.5 s193.79.1.20 c139.93.0 +s240.105.1.20 q270.93.2.17 s116.80.1.7 q193.96.1.24 c232.89.2 c228.99.0 +c262.124.1
+s167.102.1.10 q246.113.0.13 +c251.89.2 c218.104.0 s301.103.2.20 c222.104.1 k c279.121.2 +q266.118.1.22 k q229.89.2.9 q159.103.2.11 k c182.108.0 +s141.110.2.2 k s277.93.2.15
+c193.103.2 +q169.96.2.16 s96.79.1.5 c195.96.0 +q149.94.2.18 s212.91.2.8 q211.121.2.28 q155.91.2.11 c303.99.1 s114.85.1.9 +c193.99.0 s125.78.2.6 c245.91.0 q162.91.0.12 q186.98.2.11
+c208.92.0 +q191.101.2.7 s150.88.1.9 s221.81.2.8 q157.106.0.31 q150.86.1.9 c217.95.1 +q136.89.2.13 c298.93.1`;
+const RESULT = { c: 'cleared', s: 'stuck', q: 'quit', k: 'skipped' }, LABEL = { cleared: 'クリア', stuck: '行き詰まり', quit: '途中でやめた' };
+const day = new Date(2027, 0, 4);
+const dealt = LOG.trim().split(/\s+/).map(text => {
+  const [, plus, letter, numbers] = /^(\+*)([csqk])(.*)$/.exec(text), [sec, moves, undo, up = 52] = numbers.split('.').map(Number);
+  day.setDate(day.getDate() + plus.length);
+  return { date: `${day.getMonth() + 1}/${day.getDate()}`, result: RESULT[letter], sec, moves, undo, up };
+});
+const games = dealt.filter(g => g.result !== 'skipped').map((g, i) => ({ ...g, no: i + 1 }));
+const isClear = g => g.result === 'cleared', clears = games.filter(isClear);
 
-// ---------- 集計 ----------
-const mean = (list, key) => list.reduce((s, g) => s + g[key], 0) / list.length;
-function trend(games, N) {                      // 試行回数ごとの「通算」と「直近N回」
-  const clears = [];
-  return games.map((g, i) => {
-    if (g.win) clears.push(g);
-    const enough = clears.length >= N, recent = clears.slice(-N);
-    return {
-      game: g,
-      rate: { total: clears.length / (i + 1), recent: i + 1 >= N ? games.slice(i + 1 - N, i + 1).filter(x => x.win).length / N : null },
-      sec: { total: clears.length ? mean(clears, 'sec') : null, recent: enough ? mean(recent, 'sec') : null },
-      moves: { total: clears.length ? mean(clears, 'moves') : null, recent: enough ? mean(recent, 'moves') : null },
-    };
-  });
+// ---------- 統計量 ----------
+const LIMIT = 15 * 60;                          // 持ち時間（秒）
+const left = g => isClear(g) ? Math.max(0, LIMIT - g.sec) : 0;
+const mean = list => list.reduce((s, x) => s + x, 0) / list.length;
+const t95 = df => 1.96 + 2.372 / df + 2.823 / df ** 2;    // t分布の両側5%点（近似式）
+const around = (v, se, n) => ({ v, se, lo: v - t95(n - 1) * se, hi: v + t95(n - 1) * se });
+
+// どれも、値vと、標準誤差seと、95%信頼区間（loからhiまで）を返す
+function average(values) {                      // 平均
+  const n = values.length, v = mean(values);
+  return around(v, Math.sqrt(mean(values.map(x => (x - v) ** 2)) / (n - 1)), n);
+}
+function perHour(list) {                        // 1時間あたりのクリア数。比の推定量なので、誤差はデルタ法で求める
+  const n = list.length, wins = list.map(g => isClear(g) ? 1 : 0), hours = list.map(g => g.sec / 3600), h = mean(hours), v = mean(wins) / h;
+  return around(v, Math.sqrt(mean(wins.map((w, i) => (w - v * hours[i]) ** 2)) / (n - 1)) / h, n);
+}
+function winRate(list) {                        // 勝率。区間はウィルソンの方法
+  const n = list.length, v = list.filter(isClear).length / n, z = 1.96, k = 1 + z * z / n, mid = (v + z * z / (2 * n)) / k;
+  const half = z * Math.sqrt(v * (1 - v) / n + (z / (2 * n)) ** 2) / k;
+  return { v, se: Math.sqrt(v * (1 - v) / n), lo: mid - half, hi: mid + half };
+}
+function shapeOf(values) {                      // 分布の形
+  const n = values.length, m = mean(values), v = mean(values.map(x => (x - m) ** 2));
+  return { n, mean: m, sd: Math.sqrt(v * n / (n - 1)), skew: mean(values.map(x => (x - m) ** 3)) / v ** 1.5 };
 }
 
 // ---------- 表示のしかた ----------
 const mmss = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const jpTime = s => { s = Math.round(s); const m = Math.floor(s / 60); return (m ? `${m}分` : '') + `${s % 60}秒`; };
+const percent = v => `${Math.round(v * 100)}%`, minutes = v => `${v / 60}分`, times = [60, 120, 180, 300, 600];
+const clearOnly = '平均はクリアした回だけで計算します。';
 const METRICS = [
-  { key: 'rate', title: '勝率', fmt: v => `${Math.round(v * 100)}%`, tick: v => `${Math.round(v * 100)}%`, ticks: () => [0, .25, .5, .75, 1],
-    one: g => g.win ? 'クリア' : 'クリアならず', better: 1, diff: d => `${Math.abs(Math.round(d * 100))}ポイント${d >= 0 ? '上昇' : '低下'}` },
-  { key: 'sec', title: 'クリアタイム', label: '平均タイム', fmt: mmss, tick: v => `${v / 60}分`, steps: [60, 120, 180, 300, 600], dots: true, zero: true,
-    one: g => g.win ? mmss(g.sec) : 'クリアならず', better: -1, diff: d => `${jpTime(Math.abs(d))}${d <= 0 ? '短縮' : '増加'}`, note: '平均はクリアした回だけで計算します。' },
-  { key: 'moves', title: '手数', label: '平均手数', fmt: v => `${Math.round(v)}手`, tick: v => `${v}`, steps: [10, 20, 25, 50, 100], dots: true,
-    one: g => g.win ? `${g.moves}手` : 'クリアならず', better: -1, diff: d => `${Math.abs(Math.round(d))}手${d <= 0 ? '減少' : '増加'}`, note: '平均はクリアした回だけで計算します。' },
+  { title: '平均残り時間', of: games, est: list => average(list.map(left)), fmt: mmss, tick: minutes, steps: times, zero: true, one: g => mmss(left(g)),
+    better: 1, amount: jpTime, words: ['増加', '減少'], note: '持ち時間15分から時間を引いた値です。クリアできなかった回は0分として、すべての回で平均します。' },
+  { title: '1時間あたりのクリア数', of: games, est: perHour, fmt: v => `${v.toFixed(1)}回`, tick: v => `${v}回`, steps: [1, 2, 5, 10, 20], zero: true, one: g => `${mmss(g.sec)}で${isClear(g) ? 'クリア' : '負け'}`, text: true,
+    better: 1, amount: d => `${d.toFixed(1)}回`, words: ['増加', '減少'], note: '負けた回の時間も含めて計算します。' },
+  { title: '勝率', of: games, est: winRate, fmt: percent, tick: percent, ticks: [0, .25, .5, .75, 1], one: g => isClear(g) ? 'クリア' : 'クリアならず', text: true,
+    better: 1, amount: d => `${Math.round(d * 100)}ポイント`, words: ['上昇', '低下'] },
+  { title: 'クリアタイム', label: '平均タイム', of: clears, est: list => average(list.map(g => g.sec)), fmt: mmss, tick: minutes, steps: times, zero: true, dot: g => g.sec, one: g => isClear(g) ? mmss(g.sec) : 'クリアならず',
+    better: -1, amount: jpTime, words: ['増加', '短縮'], note: clearOnly },
+  { title: '手数', label: '平均手数', of: clears, est: list => average(list.map(g => g.moves)), fmt: v => `${Math.round(v)}手`, tick: v => `${v}`, steps: [10, 20, 25, 50, 100], dot: g => g.moves, one: g => isClear(g) ? `${g.moves}手` : 'クリアならず',
+    better: -1, amount: d => `${Math.round(d)}手`, words: ['増加', '減少'], note: clearOnly },
 ];
+const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+const inner = () => Math.min(412, document.documentElement.clientWidth) - 32;     // グラフの幅
 
 function drawCards() {
-  const clears = games.filter(g => g.win);
   const best = clears.reduce((a, b) => b.sec < a.sec ? b : a), few = clears.reduce((a, b) => b.moves < a.moves ? b : a);
   const items = [
+    ['平均残り時間', mmss(mean(games.map(left))), '', '持ち時間15分、全試行の平均'],
+    ['1時間あたりのクリア数', perHour(games).v.toFixed(1), '回', '負けた回の時間も含む'],
     ['通算勝率', `${Math.round(clears.length / games.length * 100)}`, '%', `${games.length}回中${clears.length}回クリア`],
+    ['平均タイム', mmss(mean(clears.map(g => g.sec))), '', 'クリアした回の通算'],
     ['ベストタイム', mmss(best.sec), '', `${best.no}回目`],
-    ['平均タイム', mmss(mean(clears, 'sec')), '', 'クリアした回の通算'],
     ['最少手数', `${few.moves}`, '手', `${few.no}回目`],
   ];
-  const box = document.getElementById('cards');
-  for (const [name, num, unit, sub] of items) {
+  $('cards').replaceChildren(...items.map(([name, num, unit, sub]) => {
     const d = el('div'), n = el('dd', 'num', num);
     if (unit) n.append(el('small', '', unit));
-    d.append(el('dt', '', name), n, el('dd', 'sub', sub)); box.append(d);
-  }
+    d.append(el('dt', '', name), n, el('dd', 'sub', sub)); return d;
+  }));
 }
 
 function drawGrowth(N) {                        // 最初のN回と直近N回をくらべる
-  document.getElementById('gFirst').textContent = `最初の${N}回`;
-  document.getElementById('gLast').textContent = `直近${N}回`;
-  const clears = games.filter(g => g.win), body = document.getElementById('growth');
-  body.replaceChildren(...METRICS.map(m => {
-    const src = m.key === 'rate' ? games : clears, tr = el('tr'), th = el('th', '', m.label || m.title);
+  $('gFirst').textContent = `最初の${N}回`; $('gLast').textContent = `直近${N}回`;
+  $('growth').replaceChildren(...METRICS.map(m => {
+    const tr = el('tr'), th = el('th', '', m.label || m.title), short = N * 2 - m.of.length;
     th.scope = 'row'; tr.append(th);
-    if (src.length < N * 2) {
-      const td = el('td', 'wait', `あと${N * 2 - src.length}回${m.key === 'rate' ? '遊ぶ' : 'クリアする'}と比べられます`);
+    if (short > 0) {
+      const td = el('td', 'wait', `あと${short}回${m.of === games ? '遊ぶ' : 'クリアする'}と比べられます`);
       td.colSpan = 3; tr.append(td); return tr;
     }
-    const val = l => m.key === 'rate' ? l.filter(g => g.win).length / l.length : mean(l, m.key);
-    const a = val(src.slice(0, N)), b = val(src.slice(-N));
-    tr.append(el('td', '', m.fmt(a)), el('td', '', m.fmt(b)), el('td', (b - a) * m.better > 0 ? 'up' : '', m.diff(b - a)));
+    const a = m.est(m.of.slice(0, N)), b = m.est(m.of.slice(-N)), d = b.v - a.v, half = t95(2 * N - 2) * Math.hypot(a.se, b.se);
+    const td = el('td', d * m.better > half ? 'up' : '', m.amount(Math.abs(d)) + m.words[d >= 0 ? 0 : 1]);
+    td.append(el('span', 'wide', `±${m.amount(half)}`));
+    tr.append(el('td', '', m.fmt(a.v)), el('td', '', m.fmt(b.v)), td);
     return tr;
   }));
 }
 
+// ---------- 推移のグラフ ----------
+// 試行回数ごとの、通算の値と、直近N回の値。通算の線は、値が落ち着く10回目から描く
+function trend(m, N) {
+  const list = [];
+  return games.map(g => {
+    if (m.of === games || isClear(g)) list.push(g);
+    return { game: g, total: list.length >= (m.of === games ? 10 : 1) ? m.est(list).v : null, recent: list.length >= N ? m.est(list.slice(-N)) : null };
+  });
+}
 function niceTicks(min, max, steps) {           // きりのよい目盛り
-  const step = steps.find(s => (max - min) / s <= 5) || steps[steps.length - 1];
-  const out = []; for (let v = Math.floor(min / step) * step; v < max + step; v += step) out.push(v);
+  const step = steps.find(s => (max - min) / s <= 5) || steps[steps.length - 1], out = [];
+  for (let v = Math.floor(min / step) * step; v < max + step; v += step) out.push(v);
   return out;
 }
-
-function drawChart(m, pts, N) {
-  const sec = el('section', 'panel'), fig = el('figure'), head = el('figcaption', 'head');
+function drawChart(m, N) {
+  const pts = trend(m, N), total = pts.length, sec = el('section', 'panel'), fig = el('figure'), head = el('figcaption', 'head');
   head.append(el('h2', '', `${m.title}の推移`), el('span', 'tag', '見本'));
   const at = el('p', 'at'), read = el('div', 'read');
-  const cell = (keyCls, color, name) => {
-    const c = el('div'), n = el('div', 'name'), k = el('i', 'key ' + keyCls), v = el('div', 'val');
+  const cell = (cls, color, name) => {
+    const c = el('div'), n = el('div', 'name'), k = el('i', `key ${cls}`), v = el('div', 'val');
     if (color) k.style.borderTopColor = `var(${color})`;
-    if (keyCls !== 'none') n.append(k);
+    if (cls !== 'none') n.append(k);
     n.append(name); c.append(n, v); read.append(c); return v;
   };
-  const vRecent = cell('', '--recent', `直近${N}回`), vTotal = cell('', '--total', '通算'), vOne = m.dots ? cell('dot', '', '1回ごと') : cell('none', '', 'この回');
-  const W = Math.min(412, document.documentElement.clientWidth) - 32, H = 196, L = 38, R = 8, T = 8, B = 36, total = pts.length;
-  const values = pts.flatMap(p => [p[m.key].total, p[m.key].recent, m.dots && p.game.win ? p.game[m.key] : null]).filter(v => v !== null);
-  const ys = m.ticks ? m.ticks() : niceTicks(m.zero ? 0 : Math.min(...values), Math.max(...values), m.steps);
-  const y0 = ys[0], y1 = ys[ys.length - 1];
-  const X = i => L + i / (total - 1) * (W - L - R), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
-  const last = pts[total - 1][m.key];
+  const vRecent = cell('', '--recent', `直近${N}回`), range = el('div', 'range'), vTotal = cell('', '--total', '通算'), vOne = m.dot ? cell('dot', '', '1回ごと') : cell('none', '', 'この回');
+  vRecent.after(range);
+  const W = inner(), H = 196, L = 38, R = 8, T = 8, B = 36;
+  const floor = v => m.zero ? Math.max(0, v) : v;
+  const values = pts.flatMap(p => [p.total, p.recent && floor(p.recent.lo), p.recent && p.recent.hi, m.dot && isClear(p.game) ? m.dot(p.game) : null]).filter(v => v !== null);
+  const ys = m.ticks || niceTicks(m.zero ? 0 : Math.min(...values), Math.max(...values), m.steps), y0 = ys[0], y1 = ys[ys.length - 1];
+  const X = i => L + i / (total - 1) * (W - L - R), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B), at2 = (i, v) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`;
+  const last = pts[total - 1];
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', tabindex: 0,
-    'aria-label': `${m.title}の推移。最新は通算${m.fmt(last.total)}${last.recent === null ? '' : `、直近${N}回${m.fmt(last.recent)}`}。左右の矢印キーで1回ずつ確認できます。` });
+    'aria-label': `${m.title}の推移。最新は通算${m.fmt(last.total)}${last.recent ? `、直近${N}回${m.fmt(last.recent.v)}` : ''}。左右の矢印キーで1回ずつ確認できます。` });
 
+  const drawn = pts.map((p, i) => [i, p.recent]).filter(([, r]) => r);
+  if (drawn.length) s.append(svg('path', { fill: 'var(--band)', d: `M${drawn.map(([i, r]) => at2(i, r.hi)).join('L')}L${drawn.slice().reverse().map(([i, r]) => at2(i, floor(r.lo))).join('L')}Z` }));
   for (const v of ys) {
     s.append(svg('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === y0 ? 'var(--axis)' : 'var(--grid)' }));
     s.append(svg('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, m.tick(v)));
@@ -242,68 +368,134 @@ function drawChart(m, pts, N) {
   for (let n = step; n <= total; n += step) s.append(svg('text', { x: X(n - 1), y: H - B + 15, 'text-anchor': X(n - 1) > W - R - 8 ? 'end' : 'middle' }, n));
   s.append(svg('text', { x: W - R, y: H - 3, 'text-anchor': 'end' }, '通算試行回数（回）'));
 
-  if (m.dots) pts.forEach((p, i) => { if (p.game.win) s.append(svg('circle', { cx: X(i), cy: Y(p.game[m.key]), r: 3, fill: 'var(--each)' })); });
-  for (const [k, color] of [['total', '--total'], ['recent', '--recent']]) {
-    let d = '';
-    pts.forEach((p, i) => { const v = p[m.key][k]; if (v !== null) d += `${d ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; });
-    if (d) s.append(svg('path', { d, fill: 'none', stroke: `var(${color})`, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  if (m.dot) pts.forEach((p, i) => { if (isClear(p.game)) s.append(svg('circle', { cx: X(i), cy: Y(m.dot(p.game)), r: 2.5, fill: 'var(--each)' })); });
+  for (const [points, color] of [[pts.map((p, i) => [i, p.total]).filter(([, v]) => v !== null), '--total'], [drawn.map(([i, r]) => [i, r.v]), '--recent']]) {
+    if (points.length) s.append(svg('path', { d: `M${points.map(([i, v]) => at2(i, v)).join('L')}`, fill: 'none', stroke: `var(${color})`, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   }
   const cross = svg('line', { y1: T, y2: H - B, stroke: 'var(--ink-2)', visibility: 'hidden' });
-  const mark = color => svg('circle', { r: 4.5, fill: `var(${color})`, stroke: 'var(--surface)', 'stroke-width': 2 });
-  const mTotal = mark('--total'), mRecent = mark('--recent');
+  const mark = color => svg('circle', { r: 4.5, fill: `var(${color})`, stroke: 'var(--surface)', 'stroke-width': 2 }), mTotal = mark('--total'), mRecent = mark('--recent');
   s.append(cross, mTotal, mRecent);
 
-  let cur = null;
-  const show = i => {                           // i が null なら最新の値
-    cur = i; const j = i === null ? total - 1 : i, p = pts[j], v = p[m.key];
+  scrub(s, total, x => (x - L) / (W - L - R) * (total - 1), i => {                // iがnullなら最新の値
+    const j = i === null ? total - 1 : i, p = pts[j], r = p.recent;
     at.textContent = i === null ? `最新（${p.game.no}回目）` : `${p.game.no}回目（${p.game.date}）`;
-    vRecent.textContent = v.recent === null ? '—' : m.fmt(v.recent);
-    vTotal.textContent = v.total === null ? '—' : m.fmt(v.total);
-    vOne.textContent = m.one(p.game); vOne.classList.toggle('text', !p.game.win || m.key === 'rate');
-    cross.setAttribute('visibility', i === null ? 'hidden' : 'visible');
-    cross.setAttribute('x1', X(j)); cross.setAttribute('x2', X(j));
-    for (const [c, val] of [[mTotal, v.total], [mRecent, v.recent]]) {
-      c.setAttribute('visibility', val === null ? 'hidden' : 'visible');
-      if (val !== null) { c.setAttribute('cx', X(j)); c.setAttribute('cy', Y(val)); }
+    vRecent.textContent = r ? m.fmt(r.v) : '—'; range.textContent = r ? `${m.fmt(floor(r.lo))}〜${m.fmt(r.hi)}` : '';
+    vTotal.textContent = p.total === null ? '—' : m.fmt(p.total);
+    vOne.textContent = m.one(p.game); vOne.classList.toggle('text', Boolean(m.text) || m.one(p.game) === 'クリアならず');
+    cross.setAttribute('visibility', i === null ? 'hidden' : 'visible'); cross.setAttribute('x1', X(j)); cross.setAttribute('x2', X(j));
+    for (const [c, v] of [[mTotal, p.total], [mRecent, r ? r.v : null]]) {
+      c.setAttribute('visibility', v === null ? 'hidden' : 'visible');
+      if (v !== null) { c.setAttribute('cx', X(j)); c.setAttribute('cy', Y(v)); }
     }
-  };
-  const fromEvent = e => { const b = s.getBoundingClientRect(); const x = (e.clientX - b.left) * W / b.width; return Math.max(0, Math.min(total - 1, Math.round((x - L) / (W - L - R) * (total - 1)))); };
-  s.addEventListener('pointerdown', e => show(fromEvent(e)));
-  s.addEventListener('pointermove', e => show(fromEvent(e)));
-  s.addEventListener('pointerleave', () => show(null));
-  s.addEventListener('blur', () => show(null));
-  s.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault(); const j = cur === null ? total - 1 : cur;
-    show(Math.max(0, Math.min(total - 1, j + (e.key === 'ArrowRight' ? 1 : -1))));
   });
-  show(null);
   fig.append(head, at, read, s); if (m.note) fig.append(el('p', 'note', m.note));
   sec.append(fig); return sec;
 }
+// 指やマウスでなぞった位置（0からcount-1）を渡す。離れたらnull。矢印キーでも動かせる
+function scrub(s, count, place, show) {
+  let cur = null;
+  const set = i => { cur = i === null ? null : Math.max(0, Math.min(count - 1, i)); show(cur); };
+  const move = e => { const b = s.getBoundingClientRect(); set(Math.round(place((e.clientX - b.left) * inner() / b.width))); };
+  s.addEventListener('pointerdown', move); s.addEventListener('pointermove', move);
+  s.addEventListener('pointerleave', () => set(null)); s.addEventListener('blur', () => set(null));
+  s.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); set((cur === null ? count - 1 : cur) + (e.key === 'ArrowRight' ? 1 : -1));
+  });
+  set(null);
+}
 
+// ---------- クリアタイムの分布 ----------
+// 棒の幅は、0分から一番長いクリアまでが20本以内に収まる、きりのよい時間。目盛りはどの期間でも同じにする
+const secs = clears.map(g => g.sec), longest = Math.max(...secs), WIDTH = [5, 10, 15, 30, 60, 120, 300].find(w => longest / w < 20) || 600, BINS = Math.floor(longest / WIDTH) + 1;
+const normal = ({ n, mean, sd }, x) => n * WIDTH * Math.exp(-(((x - mean) / sd) ** 2) / 2) / (sd * Math.sqrt(2 * Math.PI));     // 棒の面積の合計に合わせた、正規分布の曲線
+const count = values => { const bins = Array(BINS).fill(0); for (const v of values) bins[Math.floor(v / WIDTH)]++; return bins; };
+
+// クリアのstart番目からend番目の手前まで。同じ期間に途中でやめたゲームも集める
+function span(start, end) {
+  const from = start > 0 ? clears[start - 1].no : 0, to = end === clears.length ? games.length : clears[end - 1].no, part = games.slice(from, to);
+  return { start, end, values: secs.slice(start, end), quits: part.filter(g => g.result === 'quit').map(g => g.sec), from: part[0], to: part[part.length - 1] };
+}
+function histogram(name, color, data, top) {
+  const shape = shapeOf(data.values), bins = count(data.values), box = el('figure', 'hist'), head = el('figcaption', 'head'), touched = el('span', 'touched'), stats = el('dl');
+  head.append(el('h3', '', name), touched);
+  for (const [term, value] of [['平均', mmss(shape.mean)], ['標準偏差', mmss(shape.sd)], ['歪度', shape.skew.toFixed(2)]]) { const d = el('div'); d.append(el('dt', '', term), el('dd', '', value)); stats.append(d); }
+  const W = inner(), H = 148, L = 30, R = 8, T = 8, B = 32, X = v => L + v / (BINS * WIDTH) * (W - L - R), step = [1, 2, 5, 10, 20, 50, 100, 200].find(k => top / k <= 4) || 500, max = Math.ceil(top / step) * step, Y = v => T + (max - v) / max * (H - T - B);
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', tabindex: 0,
+    'aria-label': `${name}の、タイムの分布。平均${jpTime(shape.mean)}、標準偏差${jpTime(shape.sd)}、歪度${shape.skew.toFixed(2)}。左右の矢印キーで棒を1本ずつ確認できます。` });
+  const hover = svg('rect', { y: T, width: X(WIDTH) - L, height: H - T - B, fill: 'var(--grid)', visibility: 'hidden' }); s.append(hover);
+  for (let v = 0; v <= max; v += step) {
+    s.append(svg('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }));
+    s.append(svg('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, v === max ? `${v}回` : v));
+  }
+  bins.forEach((v, i) => { if (v) s.append(svg('rect', { x: X(i * WIDTH) + 1, y: Y(v), width: X(WIDTH) - L - 2, height: Y(0) - Y(v), rx: 1.5, fill: `var(${color})` })); });
+  const curve = Array.from({ length: 121 }, (_, i) => i / 120 * BINS * WIDTH).map(x => `${X(x).toFixed(1)} ${Y(normal(shape, x)).toFixed(1)}`).join('L');
+  for (const [stroke, width] of [['var(--surface)', 5], ['var(--ink)', 2]]) s.append(svg('path', { d: `M${curve}`, fill: 'none', stroke, 'stroke-width': width, 'stroke-linejoin': 'round' }));
+  for (const v of data.quits) { const x = X(Math.min(v, BINS * WIDTH)); s.append(svg('line', { x1: x, x2: x, y1: Y(0) + 3, y2: Y(0) + 11, stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-opacity': .7 })); }
+  const minute = [1, 2, 5, 10, 20].find(k => BINS * WIDTH / 60 / k <= 10) || 60;
+  for (let v = 0; v <= BINS * WIDTH / 60; v += minute) s.append(svg('text', { x: X(v * 60), y: H - 6, 'text-anchor': X(v * 60) > W - R - 8 ? 'end' : 'middle' }, v === 0 ? '0分' : v));
+  scrub(s, BINS, x => (x - L) / (X(WIDTH) - L) - .5, i => {
+    hover.setAttribute('visibility', i === null ? 'hidden' : 'visible'); if (i === null) { touched.textContent = ''; return; }
+    hover.setAttribute('x', X(i * WIDTH));
+    const expected = mean(Array.from({ length: 21 }, (_, k) => normal(shape, (i + k / 20) * WIDTH)));
+    touched.textContent = `${mmss(i * WIDTH)}〜${mmss((i + 1) * WIDTH)}：${bins[i]}回（曲線は${expected.toFixed(1)}回）`;
+  });
+  box.append(head, stats, s); return box;
+}
+function drawShape(N) {
+  const total = clears.length, whole = N === 0, n = whole ? total : N, noise = 1.96 * Math.sqrt(6 * (n - 2) / ((n + 1) * (n + 3)));
+  // 期間を動かしても目盛りが変わらないように、どの期間でも収まる高さにする
+  let top = 0;
+  for (let end = n; end <= total; end++) { const v = secs.slice(end - n, end), shape = shapeOf(v); top = Math.max(top, ...count(v), normal(shape, shape.mean)); }
+  const slider = $('hEnd'); $('slide').hidden = whole; slider.min = n; slider.max = total; slider.value = total;
+  const lower = () => {
+    const end = Number(slider.value), data = span(end - n, end);
+    const box = histogram(end === total ? `直近${n}回のクリア` : `${end - n + 1}〜${end}回目のクリア`, '--recent', data, top);
+    slider.setAttribute('aria-valuetext', `${end - n + 1}〜${end}回目のクリア`); return box;
+  };
+  if (whole) $('hists').replaceChildren(histogram(`すべてのクリア（${total}回）`, '--total', span(0, total), top));
+  else $('hists').replaceChildren(histogram(`最初の${n}回のクリア`, '--first', span(0, n), top), lower());
+  slider.oninput = () => $('hists').lastChild.replaceWith(lower());
+  $('shapeNote').textContent = `歪度は左右の偏りで、正規分布なら0です。本当は正規分布でも、${n}回分では±${noise.toFixed(1)}くらいまで偶然で動きます。長引いたゲームを途中でやめると、右側が欠けて、上達していなくても形が変わります。${whole ? '上達の途中の記録が混ざるので、広がりは大きめに出ます。' : ''}`;
+}
+
+// ---------- 終わり方と見送り ----------
+function drawEnds() {
+  const box = $('ends'), counts = Object.keys(LABEL).map(result => [LABEL[result], games.filter(g => g.result === result).length]), most = Math.max(...counts.map(([, n]) => n));
+  for (const [name, n] of counts) { const bar = el('div'), i = el('i'); i.style.width = `${n / most * 100}%`; bar.append(i); box.append(el('span', '', name), bar, el('b', '', `${n}回（${percent(n / games.length)}）`)); }
+  const skips = dealt.length - games.length, row = el('p', 'skip'); row.append(el('span', '', '1手も動かさずに見送った配置'), el('b', '', `${skips}回`)); box.append(row);
+  const high = mean(games.map(g => g.result === 'quit' ? Math.max(0, LIMIT - g.sec) : left(g)));
+  $('endsNote').textContent = `途中でやめたゲームは、残り時間を0分として数えます。もし、どれもやめた直後にクリアできていたとすると、平均残り時間は${mmss(mean(games.map(left)))}ではなく${mmss(high)}です。やめずに続けていたときの値は、この間のどこかです。`;
+}
+
+// ---------- 一覧 ----------
 let showAll = false;
+const rows = list => list.map(g => [g.no, g.date, isClear(g) ? 'クリア' : `${LABEL[g.result]} ${g.up}枚`, mmss(g.sec), g.moves, g.undo]);
 function drawLog() {
-  const rows = games.slice().reverse().slice(0, showAll ? undefined : 8);
-  document.getElementById('log').replaceChildren(...rows.map(g => {
-    const tr = el('tr');
-    tr.append(el('td', '', g.no), el('td', '', g.date), el('td', g.win ? 'win' : 'lose', g.win ? 'クリア' : '負け'), el('td', '', mmss(g.sec)), el('td', '', g.moves), el('td', '', g.undo));
-    return tr;
-  }));
-  document.getElementById('more').textContent = showAll ? '最新の8回だけ表示する' : `${games.length}回分をすべて表示する`;
+  const list = games.slice().reverse().slice(0, showAll ? undefined : 8);
+  $('log').replaceChildren(...rows(list).map((cells, i) => { const tr = el('tr'); cells.forEach((text, k) => tr.append(el('td', k === 2 ? (isClear(list[i]) ? 'win' : 'lose') : '', text))); return tr; }));
+  $('more').textContent = showAll ? '最新の8回だけ表示する' : `${games.length}回分をすべて表示する`;
 }
+addEventListener('claude:export', e => e.detail.setRows('#log', rows(games.slice().reverse()).map(([no, date, result, time, moves, undo]) => ({ 回: `${no}`, 日付: date, '結果（組札の枚数）': result, 時間: time, 手数: `${moves}`, 戻した回数: `${undo}` }))));
 
-function render() {
-  const N = Number(document.querySelector('input[name=n]:checked').value), pts = trend(games, N);
-  drawGrowth(N);
-  document.getElementById('charts').replaceChildren(...METRICS.map(m => drawChart(m, pts, N)));
-}
-drawCards(); render(); drawLog();
-document.querySelectorAll('input[name=n]').forEach(r => r.addEventListener('change', render));
-document.getElementById('more').addEventListener('click', () => { showAll = !showAll; drawLog(); });
-document.getElementById('csv').addEventListener('click', () => { document.getElementById('csvNote').textContent = '見本なので保存はしません。実際のアプリでは、全記録をCSVファイルとして保存します。'; });
+// ---------- はじめの状態 ----------
+// 最初のn回と直近n回が重ならない範囲で、一番多い回数を選んでおく
+const pick = (name, n) => { for (const input of document.querySelectorAll(`input[name=${name}]`)) input.checked = Number(input.value) === n; };
+const picked = name => Number(document.querySelector(`input[name=${name}]:checked`).value);
+pick('n', [50, 30].find(n => games.length >= 2 * n) || 10);
+for (const input of document.querySelectorAll('input[name=h]')) input.disabled = clears.length < 2 * Number(input.value);
+pick('h', [100, 50].find(n => clears.length >= 2 * n) || 0);
+
+const drawTrends = () => { const N = picked('n'); drawGrowth(N); $('charts').replaceChildren(...METRICS.map(m => drawChart(m, N))); };
+const drawHists = () => drawShape(picked('h'));
+drawCards(); drawTrends(); drawHists(); drawEnds(); drawLog();
+for (const input of document.querySelectorAll('input[name=n]')) input.addEventListener('change', drawTrends);
+for (const input of document.querySelectorAll('input[name=h]')) input.addEventListener('change', drawHists);
+$('more').addEventListener('click', () => { showAll = !showAll; drawLog(); });
+for (const button of document.querySelectorAll('[data-says]')) button.addEventListener('click', () => { $('says').textContent = button.dataset.says; });
 let width = document.documentElement.clientWidth;
-addEventListener('resize', () => { if (document.documentElement.clientWidth !== width) { width = document.documentElement.clientWidth; render(); } });
+addEventListener('resize', () => { if (document.documentElement.clientWidth !== width) { width = document.documentElement.clientWidth; drawTrends(); drawHists(); } });
+}
 </script>
 </body>
 </html>
