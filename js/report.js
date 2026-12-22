@@ -71,7 +71,7 @@
     { name: 'time', title: 'クリアタイム', average: '平均タイム', format: clock, tick: clock, steps: TIMES, fromZero: true, dot: game => game.time, one: game => isClear(game) ? clock(game.time) : NOT_CLEARED,
       amount: inWords, change: ['増加', '短縮'], note: clearsOnly },
     { name: 'moves', title: '手数', average: '平均手数', format: v => `${Math.round(v)}手`, tick: v => `${v}`, steps: [10, 20, 50, 100], dot: game => game.moves, one: game => isClear(game) ? `${game.moves}手` : NOT_CLEARED,
-      amount: v => `${Math.round(v)}手`, change: ['増加', '減少'], note: clearsOnly },
+      amount: v => `${Math.round(v)}手`, change: ['増加', '減少'], note: n => `自動で積まれたカードも、1枚を1手と数えます。${clearsOnly(n)}` },
   ];
 
   // ---------- まとめ ----------

@@ -42,14 +42,16 @@
     ];
     for (const [action, expected] of letters) equal(write([{ move: action, at: 0 }]), `0${expected}`);
   });
-  test('操作と時刻', '書いた文字から、手数と、戻した回数と、やめて終わったかがわかる', () => {
+  test('操作と時刻', '書いた文字から、手数と、戻した回数と、やめて終わったかと、組札にあった枚数がわかる', () => {
     for (let deal = 0; deal < 30; deal++) {
       const { game, steps } = playOut(deal, 200, () => {}), text = write(steps), undos = steps.filter(({ move }) => move === undo).length;
+      const home = game.foundation.reduce((sum, count) => sum + count);
       ok(isWritten(text), text);
-      equal(tally(text), { moves: game.moves, undos, quit: false }, `配置${deal}`);
-      equal(tally(`${text}7q`), { moves: game.moves, undos, quit: true }, `配置${deal}で、やめたとき`);
+      equal(tally(text), { moves: game.moves, undos, quit: false, home }, `配置${deal}`);
+      equal(tally(`${text}7q`), { moves: game.moves, undos, quit: true, home }, `配置${deal}で、やめたとき`);
     }
-    equal(tally('31q'), { moves: 0, undos: 0, quit: true }, '1手も動かさなかったとき');
+    equal(tally('31q'), { moves: 0, undos: 0, quit: true, home: 0 }, '1手も動かさなかったとき');
+    equal(tally('5az5bz5u5Sa5cz5dz').home, 2, '3枚積んで1枚戻し、もう1枚は「1手戻す」で戻したとき');
   });
   test('操作と時刻', '書いて読むと、同じ盤面、同じ操作、同じ時刻に戻り、同じところまで「1手戻す」で戻れる', () => {
     let count = 0, groups = 0;

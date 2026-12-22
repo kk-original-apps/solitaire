@@ -88,13 +88,17 @@ const Store = (Steps => {
   //   endedAt     終わった日時
   //   result      結果。次のRESULTSのどれか
   //   time        時間（ミリ秒）。最初の1手から計る
-  //   moves       手数
+  //   moves       手数。手で動かした分だけで、自動で仕上げた分は含まない（下のautoMoves）
   //   foundation  組札に積めた枚数。クリアなら52
   //   undos       1手戻した回数
   //   stockSide   終わったときの山札の位置（設定の値）。版1の記録にはない
   //   steps       操作と時刻（steps.jsの書き方）
 
   const RESULTS = { cleared: 'クリア', stuck: '行き詰まり', quit: '途中でやめた', skipped: '見送り' };
+
+  // クリアしたゲームで、自動で組札に積んだ枚数。1枚を1手とし、画面とCSVファイルに出す手数に足す。
+  // 操作の列からいつでも求められるので、記録には残さない。だから、手数に数えていなかったころの記録にも足せる。読めない記録では0とする
+  const autoMoves = ({ result, steps }) => result === 'cleared' && Steps.isWritten(steps) ? 52 - Steps.tally(steps).home : 0;
 
   const loadRecords = storage => JSON.parse(storage.getItem(RECORDS) ?? '[]');
 
@@ -147,7 +151,7 @@ const Store = (Steps => {
 
   return {
     RECORDS, SETTINGS, VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime,
-    RESULTS, loadRecords, finishGame, isRecorded, newRecords, addRecords,
+    RESULTS, autoMoves, loadRecords, finishGame, isRecorded, newRecords, addRecords,
     DEFAULT_SETTINGS, loadSettings, saveSettings,
   };
 })(typeof require === 'function' ? require('./steps.js') : Steps);

@@ -39,7 +39,8 @@ const Csv = ((Steps, Store) => {
     { title: '終わった日時', key: 'endedAt', write: ({ endedAt }) => dateText(endedAt), read: date },
     { title: '結果', key: 'result', write: ({ result }) => Store.RESULTS[result], read: nameIn(Store.RESULTS) },
     { title: '時間（秒）', key: 'time', write: ({ time }) => (time / 1000).toFixed(3), read: seconds },
-    { title: '手数', key: 'moves', write: ({ moves }) => moves, read: count },
+    { title: '手数', key: 'moves', write: record => record.moves + Store.autoMoves(record), read: count },
+    { title: 'うち自動', key: 'auto', write: Store.autoMoves, read: count, added: true },      // 前の版で書き出したファイルにはない。その「手数」は、手で動かした分だけ
     { title: '組札の枚数', key: 'foundation', write: ({ foundation }) => foundation, read: upTo(52) },
     { title: '戻した回数', key: 'undos', write: ({ undos }) => undos, read: count },
     { title: '山札の位置', key: 'stockSide', write: ({ stockSide }) => SIDES[stockSide] ?? '', read: text => text === '' ? undefined : nameIn(SIDES)(text) },     // はじめのころの記録にはない
@@ -79,22 +80,23 @@ const Csv = ((Steps, Store) => {
   function read(text) {
     const { rows: [titles = [], ...rows], whole } = split(text.replace(/^\uFEFF/, ''));
     const columns = COLUMNS.filter(column => column.read).map(column => ({ ...column, place: titles.indexOf(column.title) }));
-    if (columns.some(({ place }) => place < 0)) throw new Error('このアプリで書き出したファイルではないようです。');
+    if (columns.some(({ place, added }) => place < 0 && !added)) throw new Error('このアプリで書き出したファイルではないようです。');
     if (!whole) throw new Error('ファイルの書き方が崩れています。');
     return rows.flatMap((row, i) => {
       if (row.join('') === '') return [];                    // 空の行
-      const record = {};
-      for (const { title, key, place, read } of columns) {
+      const values = {};
+      for (const { title, key, place, read } of columns.filter(({ place }) => place >= 0)) {
         try {
           const value = read(row[place]);
-          if (value !== undefined) record[key] = value;
+          if (value !== undefined) values[key] = value;
         } catch {
           throw new Error(`${i + 2}行目の「${title}」を読めませんでした。`);
         }
       }
+      const { auto = 0, ...rest } = values, record = { ...rest, moves: rest.moves - auto };       // 記録には、手で動かした分の手数だけを残す
       // 途中で切れたファイルでも、操作の切れ目で切れていれば、ここまで読めてしまう。操作の数が、ほかの列と合うかで見分ける
-      const { moves, undos, quit } = Steps.tally(record.steps);
-      if (moves !== record.moves || undos !== record.undos || quit === (record.result === 'cleared')) throw new Error(`${i + 2}行目の「操作と時刻」が、手数や結果と合いません。`);
+      const { moves, undos, quit } = Steps.tally(record.steps), fits = values.auto === undefined || auto === Store.autoMoves(record);
+      if (moves !== record.moves || !fits || undos !== record.undos || quit === (record.result === 'cleared')) throw new Error(`${i + 2}行目の「操作と時刻」が、手数や結果と合いません。`);
       return [record];
     });
   }

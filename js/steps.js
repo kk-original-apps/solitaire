@@ -84,10 +84,14 @@ const Steps = (Rules => {
   // 書き方に合っているか。ルールに反する操作があるかまでは調べない
   const isWritten = text => /^(\d+([nruq]|[a-gwSHDC][a-gz]))+$/.test(text);
 
-  // 書いた文字から、手数、戻した回数、やめて終わったかを求める。「1手戻す」は、手数を1つ減らす
+  // 書いた文字から、手数、戻した回数、やめて終わったか、終わったときに組札にあった枚数（home）を求める。
+  // 「1手戻す」は、手数を1つ減らし、動かしたカードを元に戻す
   function tally(text) {
     const all = text.match(/\D+/g), undos = all.filter(letters => letters === LETTERS.undo).length, quit = all[all.length - 1] === LETTERS.quit;
-    return { moves: all.length - (quit ? 1 : 0) - 2 * undos, undos, quit };
+    const kept = [];                           // 戻されずに残った操作
+    for (const letters of all) if (letters === LETTERS.undo) kept.pop(); else kept.push(letters);
+    const home = kept.filter(([, to]) => to === 'z').length - kept.filter(([from]) => SUITS.includes(from)).length;
+    return { moves: all.length - (quit ? 1 : 0) - 2 * undos, undos, quit, home };
   }
 
   return { write, read, isWritten, tally };

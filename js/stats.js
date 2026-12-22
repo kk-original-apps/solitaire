@@ -10,21 +10,24 @@ const Stats = ((Rules, Steps, Store) => {
   const mean = list => sum(list) / list.length;
   const isClear = game => game.result === 'cleared';
 
-  // 版1では、最後の1枚を組札に積むまでを、クリアの時間と手数に数えていた。
-  // 正式な記録と比べられるように、場札がすべて表向きになるまでの値に直す。操作の列を読めなければ、そのまま使う
-  function untilOpen(record) {
+  // クリアの時間と手数を、どの記録も同じ数え方にそろえる。時間は、場札がすべて表向きになるまで。
+  // 手数は、記録に残っている手で動かした分に、その後で自動で積んだ分（1枚を1手とする）を足す。
+  // 版1では、最後の1枚まで手で積み、そこまでの時間と手数を残していたので、場札がすべて表向きになったところから求め直す
+  function asCounted(record) {
+    const whole = { ...record, moves: record.moves + Store.autoMoves(record) };
+    if (!Store.isPractice(record)) return whole;
     try {
       const { steps, past } = Steps.read(record.deal, record.steps), moves = past.findIndex(({ game }) => Rules.isAllFaceUp(game));
-      return moves > 0 ? { ...record, moves, time: steps[moves - 1].at - steps[0].at } : record;
+      return moves > 0 ? { ...record, moves: moves + 52 - sum(past[moves].game.foundation), time: steps[moves - 1].at - steps[0].at } : whole;
     } catch {
-      return record;
+      return whole;
     }
   }
 
   // 練習か正式かのどちらかの記録を選ぶ。gamesは、見送りを除いて、何回目の試行か（no）を付けたもの。skippedは見送った回数
   function select(records, practice) {
     const dealt = records.filter(record => Store.isPractice(record) === practice);
-    const games = dealt.filter(({ result }) => result !== 'skipped').map((record, i) => ({ ...(practice && isClear(record) ? untilOpen(record) : record), no: i + 1 }));
+    const games = dealt.filter(({ result }) => result !== 'skipped').map((record, i) => ({ ...(isClear(record) ? asCounted(record) : record), no: i + 1 }));
     return { games, clears: games.filter(isClear), skipped: dealt.length - games.length };
   }
 

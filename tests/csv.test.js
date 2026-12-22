@@ -3,7 +3,7 @@
   const { test, ok, equal } = Tests;
   const BOM = '\uFEFF', START = Date.parse('2026-12-22T17:20:31.123+09:00');
 
-  const record = (i, more = {}) => ({                         // 6つの操作のうち1つが「1手戻す」なので、手数は4
+  const record = (i, more = {}) => ({                         // 6つの操作のうち1つが「1手戻す」なので、手で動かした手数は4。組札には1枚も残らないので、自動の分は52
     deal: 4294967295 - i, version: 2, startedAt: START + i * 3600000, endedAt: START + i * 3600000 + 116789, result: 'cleared',
     time: 115234, moves: 4, foundation: 52, undos: 1, stockSide: 'right', steps: '25n8wc14cz119u2r30n', ...more,
   });
@@ -17,7 +17,13 @@
     record(5, { deal: 0, result: 'quit', time: 3600000, foundation: 0, steps: '25n8wc14cz119u2r30n5q' }),
   ];
   const messageOf = text => { try { Csv.read(text); return ''; } catch (error) { return error.message; } };
-  const lines = Csv.write(RECORDS).slice(1).split('\r\n');
+  const lines = Csv.write(RECORDS).slice(1).split('\r\n'), titles = lines[0].split(',');
+  // 3件目の記録だけを書いたファイルの、列の中身を変えたもの
+  const changed = values => {
+    const cells = lines[3].split(',');
+    for (const [title, value] of Object.entries(values)) cells[titles.indexOf(title)] = value;
+    return [lines[0], cells.join(',')].join('\r\n');
+  };
 
   test('書き出しと読み込み', '書き出して読み込むと、元の記録とまったく同じ内容に戻る', () => {
     equal(Csv.read(Csv.write(RECORDS)), RECORDS);
@@ -40,9 +46,16 @@
   test('書き出しと読み込み', '1行が1ゲームで、列の名前と値は日本語で書く', () => {
     ok(Csv.write(RECORDS).startsWith(BOM), 'Excelが文字の種類を見分けるための印がありません');
     equal(lines.length, RECORDS.length + 2);                  // 列の名前の行と、最後の改行の後ろ
-    equal(lines[0], '区分,試行回数,配置の番号,版,配った日時,終わった日時,結果,時間（秒）,手数,組札の枚数,戻した回数,山札の位置,操作と時刻');
+    equal(lines[0], '区分,試行回数,配置の番号,版,配った日時,終わった日時,結果,時間（秒）,手数,うち自動,組札の枚数,戻した回数,山札の位置,操作と時刻');
     const cells = lines[5].split(',');
-    equal([cells[0], cells[2], cells[3], ...cells.slice(6)], ['正式', '4294967291', '2', 'クリア', '0.007', '4', '52', '1', '左', '25n8wc14cz119u2r30n']);
+    equal([cells[0], cells[2], cells[3], ...cells.slice(6)], ['正式', '4294967291', '2', 'クリア', '0.007', '56', '52', '52', '1', '左', '25n8wc14cz119u2r30n']);
+    equal(lines[7].split(',').slice(6, 10), ['途中でやめた', '3600.000', '4', '0'], 'クリアしなかったゲームには、自動の分はない');
+  });
+  test('書き出しと読み込み', '「うち自動」の列がない、前の版で書き出したファイルも読める', () => {
+    const former = '区分,試行回数,配置の番号,版,配った日時,終わった日時,結果,時間（秒）,手数,組札の枚数,戻した回数,山札の位置,操作と時刻\r\n'
+      + '正式,1,4294967291,2,2026-12-22T21:20:31.123+09:00,2026-12-22T21:22:27.912+09:00,クリア,0.007,4,52,1,左,25n8wc14cz119u2r30n\r\n';
+    equal(Csv.read(former), [RECORDS[4]]);
+    equal(messageOf(former.replace(',4,52,', ',56,52,')), '2行目の「操作と時刻」が、手数や結果と合いません。', '手数が合わないとき');
   });
   test('書き出しと読み込み', '試行回数は、練習と正式な記録で別に数え、見送りでは空にする', () => {
     equal(lines.slice(1, 8).map(line => line.split(',').slice(0, 2).join('')), ['練習1', '練習', '練習2', '正式', '正式1', '正式2', '正式3']);
@@ -86,10 +99,9 @@
   test('書き出しと読み込み', '1か所でも読めなければ、何行目のどの列かを知らせる', () => {
     const broken = {
       配置の番号: ['', '-1', '4294967296', '1.79793E+12', 'abc'], 版: ['', 'x'], 配った日時: ['', '2026/12/22 17:20', '2026-13-22T17:20:31.123+09:00'],
-      終わった日時: ['46378.7'], 結果: ['', '勝ち'], '時間（秒）': ['', '1:55', '-3', '9'.repeat(400)], 手数: ['', '1.5'], 組札の枚数: ['53'], 戻した回数: ['x'],
+      終わった日時: ['46378.7'], 結果: ['', '勝ち'], '時間（秒）': ['', '1:55', '-3', '9'.repeat(400)], 手数: ['', '1.5'], うち自動: ['', '-1'], 組札の枚数: ['53'], 戻した回数: ['x'],
       山札の位置: ['上'], 操作と時刻: ['', '25', '25n8', '25x', 'n25', 'x25n'],
     };
-    const titles = lines[0].split(',');
     let checked = 0;
     for (const [title, values] of Object.entries(broken)) for (const value of values) {
       const cells = lines[3].split(',');
@@ -100,12 +112,13 @@
     return `${checked}通りの壊れ方で確認`;
   });
   test('書き出しと読み込み', '操作の数が、手数、戻した回数、結果と合わなければ、読み込まない', () => {
-    const titles = lines[0].split(',');
-    for (const [title, value] of [['手数', '5'], ['戻した回数', '0'], ['結果', '途中でやめた'], ['操作と時刻', '25n8wc14cz119u2r'], ['操作と時刻', '25n8wc14cz119u2r30n5q']]) {
-      const cells = lines[3].split(',');
-      cells[titles.indexOf(title)] = value;
-      equal(messageOf([lines[0], cells.join(',')].join('\r\n')), '2行目の「操作と時刻」が、手数や結果と合いません。', `${title}が「${value}」`);
-    }
+    const wrong = [
+      { 手数: '57' }, { うち自動: '51' }, { 手数: '55', うち自動: '51' }, { 戻した回数: '0' }, { 結果: '途中でやめた' },
+      { 操作と時刻: '25n8wc14cz119u2r' }, { 操作と時刻: '25n8wc14cz119u2r30n5q' },
+      { 手数: '54', うち自動: '51', 戻した回数: '0', 操作と時刻: '25n8wc' },      // 「25n8wc14cz」の、組札に積む最後の操作が欠けたもの。手数の合計だけを見ると、合ってしまう
+    ];
+    for (const values of wrong) equal(messageOf(changed(values)), '2行目の「操作と時刻」が、手数や結果と合いません。', JSON.stringify(values));
+    equal(messageOf(changed({ 手数: '54', うち自動: '51', 戻した回数: '0', 操作と時刻: '25n8wc14cz' })), '', '欠けていなければ読める');
   });
   test('書き出しと読み込み', 'ファイルがどこで切れていても、欠けた記録は読み込まない', () => {
     const text = Csv.write(RECORDS);

@@ -190,7 +190,7 @@ const Rules = (() => {
   const isWon = game => game.foundation.every(count => count === 13);
   const isAllFaceUp = game => game.tableau.every(column => column.down.length === 0);
 
-  // 自動で仕上げるときに、残りの中で一番小さいカードを1枚、組札に積む。手数には数えない。
+  // 自動で仕上げるときに、残りの中で一番小さいカードを1枚、組札に積む。1枚を1手と数える。
   // 場札がすべて表向きなら、そのカードは列の一番手前にあるか、山札かめくり札の中にあって必ずめくれる。
   function finishStep(game) {
     const suit = game.foundation.indexOf(Math.min(...game.foundation));
@@ -204,6 +204,7 @@ const Rules = (() => {
         waste: without(game.waste),
         tableau: game.tableau.map(({ down, up }) => ({ down, up: without(up) })),
         foundation: game.foundation.map((count, i) => i === suit ? count + 1 : count),
+        moves: game.moves + 1,
       },
     };
   }

@@ -48,16 +48,28 @@
     equal(summary(select([], false)), [[], [], 0]);
   });
 
-  test('記録の選び方', '練習のクリアは、時間と手数を、場札がすべて表向きになるまでの値に直す', () => {
-    // 自動プレイヤーが、最後の1枚を組札に積むまで、117手、186.073秒でクリアした記録
-    const record = { deal: 584675761, version: 1, result: 'cleared', time: 186073, moves: 117, steps: '39ce12dz26fz16ab6n11n7n14wf18df21bd12de17gd11n24wc14n14wg13eg8eb7n18wz8n17n18wa15n26ga11gc10n38wa11ba24n7n15wd13cd18n14wz5n13n53wz13az25ea19ec28az8n24wz7n27wg18n10wz15n10dz9dz14ez13cd7n8n14wb7n19fb17wz22dz11az8dz8az10dz24az17dz10fd20az18dz29dz17fz14gz6n21wz2n21r17n32wz11n10dz16gz17gc10bz15fb13n8n11wz8n16wz9n12n10n10wc20wz17n34wz13gz18az37az28bz10wz24bz21gz17r43az17az15az14bz20fz7n6wz11az5n32wz24cz28bz20cz' };
-    const [game] = select([record], true).games, after = count => Rules.isAllFaceUp(Steps.read(record.deal, record.steps.match(/\d+\D+/g).slice(0, count).join('')).game);
-    equal([game.moves, game.time], [97, 146400]);
-    equal([after(96), after(97)], [false, true], 'すべて表向きになったか');
-    const same = other => { const { time, moves } = select([other], Store.isPractice(other)).games[0]; equal([time, moves], [record.time, record.moves]); };
-    same({ ...record, version: 2 });                          // 正式な記録は、はじめからその値で残っている
-    same({ ...record, result: 'quit' });
-    same({ ...record, steps: '39zz' });                       // 操作の列を読めないとき
+  // 自動プレイヤーが、最後の1枚を組札に積むまで、117手、186.073秒でクリアした記録。97手目で、場札がすべて表向きになった
+  const PLAYED = { deal: 584675761, version: 1, result: 'cleared', time: 186073, moves: 117, steps: '39ce12dz26fz16ab6n11n7n14wf18df21bd12de17gd11n24wc14n14wg13eg8eb7n18wz8n17n18wa15n26ga11gc10n38wa11ba24n7n15wd13cd18n14wz5n13n53wz13az25ea19ec28az8n24wz7n27wg18n10wz15n10dz9dz14ez13cd7n8n14wb7n19fb17wz22dz11az8dz8az10dz24az17dz10fd20az18dz29dz17fz14gz6n21wz2n21r17n32wz11n10dz16gz17gc10bz15fb13n8n11wz8n16wz9n12n10n10wc20wz17n34wz13gz18az37az28bz10wz24bz21gz17r43az17az15az14bz20fz7n6wz11az5n32wz24cz28bz20cz' };
+  const OPENED = { ...PLAYED, time: 146412, moves: 97, steps: PLAYED.steps.match(/\d+\D+/g).slice(0, 97).join('') };        // そこで終えて、残りを自動の仕上げに任せた記録
+  const counted = record => { const { time, moves } = select([record], Store.isPractice(record)).games[0]; return [time, moves]; };
+
+  test('記録の選び方', 'クリアの手数には、自動で積んだ分を足し、クリアの画面に出る手数と同じにする', () => {
+    const { game, past } = Steps.read(OPENED.deal, OPENED.steps);
+    equal([Rules.isAllFaceUp(past[96].game), Rules.isAllFaceUp(game), game.moves], [false, true, 97], '97手目で、すべて表向きになったか');
+    let end = game;
+    while (!Rules.isWon(end)) end = Rules.finishStep(end).game;
+    equal(end.moves, 114, 'クリアの画面に出る手数');
+    equal(counted({ ...OPENED, version: 2 }), [146412, 114]);
+    equal(counted({ ...OPENED, version: 1 }), [146412, 114], '練習のゲームを、自動の仕上げが付いた後に終えたとき');
+  });
+  test('記録の選び方', '最後の1枚まで手で積んだ練習のクリアも、同じ数え方に直す', () => {
+    equal(counted(PLAYED), [146400, 114]);
+  });
+  test('記録の選び方', 'クリアしなかったゲームと、操作の列を読めない記録は、残っている値のまま使う', () => {
+    for (const version of [1, 2]) {
+      equal(counted({ ...PLAYED, version, result: 'quit' }), [PLAYED.time, PLAYED.moves], `版${version}で、途中でやめたとき`);
+      equal(counted({ ...PLAYED, version, steps: '39zz' }), [PLAYED.time, PLAYED.moves], `版${version}で、読めないとき`);
+    }
   });
 
   // ---------- 指標 ----------

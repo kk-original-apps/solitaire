@@ -3,7 +3,7 @@
   const { test, ok, equal, legalMoves } = Tests;
   const {
     VERSION, isPractice, readGame, openGame, saveGame, restoreGame, saveTime, loadTime,
-    RESULTS, loadRecords, finishGame, isRecorded, newRecords, addRecords, loadSettings, saveSettings,
+    RESULTS, autoMoves, loadRecords, finishGame, isRecorded, newRecords, addRecords, loadSettings, saveSettings,
   } = Store;
 
   // fullにした名前には、空き容量がないときのように書き込めない
@@ -128,6 +128,12 @@
   });
 
   // ---------- 記録 ----------
+  test('記録', '自動で積んだ枚数は、クリアしたゲームの、組札にまだなかった枚数', () => {
+    const auto = (steps, result = 'cleared') => autoMoves({ result, steps });
+    equal([auto('5n5az5bz'), auto('5n5az5bz5u'), auto(`${'5az'.repeat(52)}`)], [50, 51, 0]);
+    equal(['stuck', 'quit', 'skipped'].map(result => auto('5n5az5q', result)), [0, 0, 0], 'クリアしなかったゲーム');
+    equal([auto(undefined), auto(''), auto('5n5')], [0, 0, 0], '操作の列を読めない記録');
+  });
   test('記録', '1件ずつ後ろに加わり、何回目の試行かが返る', () => {
     const storage = makeStorage(), all = [record(5), record(3, 'stuck'), record(9, 'quit')];
     equal(loadRecords(storage), []);

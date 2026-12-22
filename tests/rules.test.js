@@ -215,7 +215,7 @@
     const [stock, wasted, ...columns] = [...piles.slice(4), ...piles.slice(0, 4)].map(list => list.join(' '));
     return board({ columns, stock, waste: wasted, foundation: Object.fromEntries(Rules.SUITS.map((suit, i) => [suit, home[i]])) });
   }
-  test('自動で仕上げ', '積むカードは、本物のルールでも組札に置けるカードだけで、手数は増えず、必ずクリアになる', () => {
+  test('自動で仕上げ', '積むカードは、本物のルールでも組札に置けるカードだけで、1枚ごとに手数が1つ増え、必ずクリアになる', () => {
     let count = 0, seed = 1;
     const random = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
     for (let i = 0; i < 200; i++) {
@@ -225,7 +225,7 @@
         const col = now.tableau.findIndex(({ up }) => up.includes(moved));
         const from = col >= 0 ? column(col, now.tableau[col].up.indexOf(moved)) : waste;
         ok(canPlay({ ...now, waste: [moved] }, move(from, foundation)), `${nameOf(moved)}は、組札に置けません`);
-        equal(next.moves, now.moves, '手数');
+        equal(next.moves, now.moves + 1, '手数');
         checkBoard(next);
         count++;
       });
