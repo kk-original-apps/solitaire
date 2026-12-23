@@ -7,23 +7,23 @@
 // 切り替わるのは画面を開いた後なので、新しい版が見えるのは、その次に開いたときになる。
 
 // 版の番号と、端末に残すファイルの一覧（名前と指紋）。公開の前にtools/publish.jsが書き換えるので、手では変えない
-const VERSION = 8;
+const VERSION = 9;
 const FILES = {
-  'index.html': 'sha256-DZA7N3lQm3xS2FXNquUQgIc3RQsMz5omZsdCl5CPBGQ=',
-  'report.html': 'sha256-tXH9dd1tGEHZHniibJ+q/MrdujpomYoMFWA2JRlqwO0=',
+  'index.html': 'sha256-kfurus4cStSjVng08Gjhvk0ZvAqvIk2gACpc3VY7LvY=',
+  'report.html': 'sha256-4+PJB5+pv6zeFGnLH2aikM7mhmtwITCT8FltV/vXI7U=',
   'manifest.webmanifest': 'sha256-X2RrfK5bjSWRprbgQWmZpztyz1ErUfMVLyfqRUvrrXU=',
   'icons/icon-192.png': 'sha256-MZDMxwzcXURmp22yTFDkhl/dlKHfT4TWTyapCeqE8kc=',
-  'css/style.css?v=8': 'sha256-d5tIEn57MdRhLsj+xBQv3GZqh3wfs2TIY0T34oA4ijo=',
-  'js/rules.js?v=8': 'sha256-ldvzo7W8ETn688XI0ynf3IY3FDUQDq3uWID9AemK34I=',
-  'js/stuck.js?v=8': 'sha256-2epGNYGAYDyomWTFmxZR6zNiTJZ5VpHS4RN2pLFlpgo=',
-  'js/layout.js?v=8': 'sha256-LZgcXMqyT2qlse6DyV3ygwfGYPCyjV44XbdG4MfTAAc=',
-  'js/steps.js?v=8': 'sha256-ruBpl5CTmnkLaurVA26TjUQW6a15mu6WGLBbiv4JZmM=',
-  'js/store.js?v=8': 'sha256-SnR+I/NqIPNBfaDfBfq2eSd6iGINxNJji0W36xSn/rA=',
-  'js/app.js?v=8': 'sha256-FwTzJGjEfVuFbC60PjFxBiJH0iEoVi306Hl/UndCMC4=',
-  'css/report.css?v=8': 'sha256-ty6WcLxSBpl24nX2N+8vfjZJAK4AioMAeni0mnGt5C0=',
-  'js/stats.js?v=8': 'sha256-9tTNtL3b24bL5lkvsq+TDFZZEgjp+1RGbRl9gJ1rp3w=',
-  'js/csv.js?v=8': 'sha256-C0yNBl2hDWJE6D2+lt2eCYfvHeD9fRTPYP7q7PrmPRc=',
-  'js/report.js?v=8': 'sha256-Y4mhqBizvKASOECmSafW6O5rz9Pks7TBJPcNAOLf9Fo=',
+  'css/style.css?v=9': 'sha256-N9mAqRzXusOf7n/+2uiURUBv4kT2jZBljzaKq7x9zGc=',
+  'js/rules.js?v=9': 'sha256-oGjN/iXTTJm4LSb44+3qi8E7j5VXpnW/7m3SwmtvQcA=',
+  'js/stuck.js?v=9': 'sha256-2epGNYGAYDyomWTFmxZR6zNiTJZ5VpHS4RN2pLFlpgo=',
+  'js/layout.js?v=9': 'sha256-LZgcXMqyT2qlse6DyV3ygwfGYPCyjV44XbdG4MfTAAc=',
+  'js/steps.js?v=9': 'sha256-ruBpl5CTmnkLaurVA26TjUQW6a15mu6WGLBbiv4JZmM=',
+  'js/store.js?v=9': 'sha256-7eTkxcdwZ05+wW2pC0RsQbtIibh5zFgUUtSEajvLb9Q=',
+  'js/app.js?v=9': 'sha256-9jYUiMESzE0ldrxg38kgt5Fr++xDWk3157nUiDDbrJ0=',
+  'css/report.css?v=9': 'sha256-a4sozmREFDXZNjdhIk9o3mdusDQNqGlEqmKr6td7avM=',
+  'js/stats.js?v=9': 'sha256-rOjMYl+84P+YoW4ubUSxG1nOBE7GI7EfZDjvNHvdLXY=',
+  'js/csv.js?v=9': 'sha256-C0yNBl2hDWJE6D2+lt2eCYfvHeD9fRTPYP7q7PrmPRc=',
+  'js/report.js?v=9': 'sha256-cL0sGVXYGXKEuqXZW8yTsIErIeh0/aLLPqWJO+yP9dU=',
 };
 
 // ファイルを残す場所の名前。同じアドレスの下にほかのアプリを置いても混ざらないように、アプリの名前を付ける

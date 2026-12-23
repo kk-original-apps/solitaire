@@ -6,7 +6,7 @@
 
   const { isClear } = Stats;
   const MINUTE = 60000;
-  const LIMITS = [3, 4, 5, 7, 10, 15], USUAL_LIMIT = 5;     // 選べる持ち時間（分）と、まだ決めていないときに仮に使う長さ
+  const LIMITS = [3, 4, 5, 7, 10, 15];                      // 選べる持ち時間（分）
   const FEW_ROWS = 8, MORE_ROWS = 100;                      // 一覧にはじめに出す行数と、一度に足す行数
   const $ = id => document.getElementById(id);
 
@@ -17,6 +17,7 @@
   let practice = false;                                     // 練習の記録を見ているか
   let games, clears, skipped;                               // 見ているほうの記録（stats.jsのselect）
   let rows;                                                 // 一覧に出す行数
+  let span = 0;                                             // 「最初」と「直近」の回数。自動なら0
 
   // ---------- 部品を作る ----------
   function make(tag, className = '', text) {
@@ -49,7 +50,7 @@
   }
 
   // ---------- 指標 ----------
-  // 伸びの比較と推移のグラフに、この順に並べる。
+  // 伸びの比較に、この順に並べる。はじめの3つは画面の一番上のグラフで、残りは「くわしい成績」で推移を見せる。
   //   name            stats.jsでの名前
   //   format, tick    値と目盛りの書き方
   //   steps, ticks    目盛りの間隔の候補か、決まった目盛り
@@ -59,33 +60,29 @@
   //   amount, change  差の書き方と、増えたときと減ったときの言葉
   //   note            グラフの下に添える説明
   const TIMES = [15, 30, 60, 120, 300, 600].map(seconds => seconds * 1000), NOT_CLEARED = 'クリアならず';
-  const clearsOnly = n => `クリアした回だけの平均です。「直近${n}回」も、クリアした回だけで数えます。`;
   const INDICATORS = [
-    { name: 'left', title: '平均残り時間', format: remaining, tick: clock, steps: TIMES, fromZero: true, one: game => remaining(Stats.timeLeft(game, limit)),
-      amount: inWords, change: ['増加', '減少'],
-      note: () => `持ち時間${limit / MINUTE}分から時間を引いた値です。クリアできなかった回は0分として、すべての回で平均します。` },
-    { name: 'rate', title: '1時間あたりのクリア数', format: v => `${v.toFixed(1)}回`, tick: v => `${v}回`, steps: [1, 2, 5, 10, 20], fromZero: true, one: game => `${clock(game.time)}で${isClear(game) ? 'クリア' : '負け'}`,
-      amount: v => `${v.toFixed(1)}回`, change: ['増加', '減少'], note: () => '負けた回の時間も含めて計算します。見込みのないゲームを早くやめるだけでも増えます。' },
     { name: 'wins', title: '勝率', format: percent, tick: percent, ticks: [0, .25, .5, .75, 1], one: game => isClear(game) ? 'クリア' : NOT_CLEARED,
-      amount: v => `${Math.round(v * 100)}ポイント`, change: ['上昇', '低下'] },
+      amount: v => `${Math.round(v * 100)}ポイント`, change: ['上昇', '低下'], note: () => '負けた回も含めて計算します。グラフを指でなぞると、その回の値が出ます。' },
     { name: 'time', title: 'クリアタイム', average: '平均タイム', format: clock, tick: clock, steps: TIMES, fromZero: true, dot: game => game.time, one: game => isClear(game) ? clock(game.time) : NOT_CLEARED,
-      amount: inWords, change: ['増加', '短縮'], note: clearsOnly },
+      amount: inWords, change: ['増加', '短縮'], note: () => 'クリアした回だけの平均です。長引いた回を途中でやめると、上達していなくても短くなります。' },
     { name: 'moves', title: '手数', average: '平均手数', format: v => `${Math.round(v)}手`, tick: v => `${v}`, steps: [10, 20, 50, 100], dot: game => game.moves, one: game => isClear(game) ? `${game.moves}手` : NOT_CLEARED,
-      amount: v => `${Math.round(v)}手`, change: ['増加', '減少'], note: n => `自動で積まれたカードも、1枚を1手と数えます。${clearsOnly(n)}` },
+      amount: v => `${Math.round(v)}手`, change: ['増加', '減少'], note: () => { const { moves, no } = bestClear('moves'); return `クリアした回だけの平均で、自動で積まれたカードも1枚を1手と数えます。一番少なかったのは、${no}回目の${moves}手です。`; } },
+    { name: 'left', title: '平均残り時間', format: remaining, tick: clock, steps: TIMES, fromZero: true, one: game => remaining(Stats.timeLeft(game, limit)),
+      amount: inWords, change: ['増加', '減少'] },
+    { name: 'rate', title: '1時間あたりのクリア数', format: v => `${v.toFixed(1)}回`, tick: v => `${v}回`, steps: [1, 2, 5, 10, 20], fromZero: true, one: game => `${clock(game.time)}で${isClear(game) ? 'クリア' : '負け'}`,
+      amount: v => `${v.toFixed(1)}回`, change: ['増加', '減少'] },
   ];
+  const bestClear = key => clears.reduce((best, game) => !best || game[key] < best[key] ? game : best, null);      // 一番小さかったクリア。同じ値なら、先のほう
+  const averageOf = list => list.length > 0 ? Stats.mean(list) : null;
 
   // ---------- まとめ ----------
   function drawCards() {
-    const least = key => clears.reduce((best, game) => !best || game[key] < best[key] ? game : best, null);
-    const total = name => Stats.trend(name, games, Infinity, limit)[games.length - 1].total;
-    const none = practice ? 'クリアなし' : 'クリアすると出ます', quickest = least('time'), shortest = least('moves'), hours = Stats.mean(games.map(({ time }) => time)) * games.length / 3600000;
+    const none = practice ? 'クリアなし' : 'クリアすると出ます', quickest = bestClear('time'), time = averageOf(clears.map(game => game.time)), moves = averageOf(clears.map(game => game.moves));
     const cards = [
-      ['平均残り時間', remaining(Stats.mean(games.map(game => Stats.timeLeft(game, limit)))), '', `持ち時間${limit / MINUTE}分${settings.limit === null ? '（仮）' : '・全試行'}`],
-      ['1時間あたりのクリア数', hours > 0 ? (clears.length / hours).toFixed(1) : '—', '回', '負けた回の時間も含む'],
-      ['通算勝率', `${Math.round(clears.length / games.length * 100)}`, '%', `${games.length}回中${clears.length}回クリア`],
-      ['平均タイム', clears.length > 0 ? clock(total('time')) : '—', '', 'クリアした回の通算'],
+      ['勝率', `${Math.round(clears.length / games.length * 100)}`, '%', `${games.length}回中${clears.length}回クリア`],
       ['ベストタイム', quickest ? clock(quickest.time) : '—', '', quickest ? `${quickest.no}回目` : none],
-      ['最少手数', shortest ? `${shortest.moves}` : '—', shortest ? '手' : '', shortest ? `${shortest.no}回目` : none],
+      ['平均タイム', time === null ? '—' : clock(time), '', time === null ? none : 'クリアした回の通算'],
+      ['平均手数', moves === null ? '—' : `${Math.round(moves)}`, moves === null ? '' : '手', moves === null ? none : 'クリアした回の通算'],
     ];
     $('cards').replaceChildren(...cards.map(([name, number, unit, sub]) => {
       const card = make('div'), value = make('dd', 'number', number);
@@ -96,23 +93,31 @@
   }
 
   // ---------- 伸びの比較 ----------
-  function drawGrowth(n) {
-    $('firstTitle').textContent = `最初の${n}回`;
-    $('lastTitle').textContent = `直近${n}回`;
-    $('growthNote').textContent = `平均タイムと平均手数は、クリアした${n}回ずつを比べます。長引いたゲームをやめるだけでも短くなるので、平均残り時間と合わせて見てください。`;
-    $('growth').replaceChildren(...INDICATORS.map(({ name, title, average = title, format, amount, change }) => {
-      const row = make('tr'), head = make('th', '', average), { missing, first, last, diff, half, grew } = Stats.growth(name, games, n, limit);
+  const spanOf = name => span || Stats.spanFor(name, games);           // この指標で、「最初」と「直近」に使う回数
+
+  // 最初と直近の差を、文字で表したもの。まだ比べられなければ、あと何回必要か（wait）だけ
+  function growthOf({ name, format, amount, change }) {
+    const n = spanOf(name), { missing, first, last, diff, half, grew } = Stats.growth(name, games, n, limit);
+    if (missing) return { n, wait: `あと${missing}回${Stats.countsClears(name) ? 'クリアする' : '遊ぶ'}と` };
+    const size = amount(Math.abs(diff));
+    return { n, first: format(first.v), last: format(last.v), diff: size === amount(0) ? '変化なし' : size + change[diff > 0 ? 0 : 1], half: `±${amount(half)}`, grew };
+  }
+
+  function drawGrowth() {
+    $('growth').replaceChildren(...INDICATORS.map(indicator => {
+      const row = make('tr'), head = make('th', '', indicator.average ?? indicator.title), { n, wait, first, last, diff, half, grew } = growthOf(indicator);
       head.scope = 'row';
+      head.append(make('span', 'small', `${n}回ずつ`));
       row.append(head);
-      if (missing) {
-        const cell = make('td', 'wait', practice ? '練習の記録が足りません' : `あと${missing}回${name === 'time' || name === 'moves' ? 'クリアする' : '遊ぶ'}と比べられます`);
+      if (wait) {
+        const cell = make('td', 'wait', practice ? '練習の記録が足りません' : `${wait}比べられます`);
         cell.colSpan = 3;
         row.append(cell);
-        return row;
+      } else {
+        const changed = make('td', grew ? 'up' : '', diff);
+        changed.append(make('span', 'small', half));
+        row.append(make('td', '', first), make('td', '', last), changed);
       }
-      const size = amount(Math.abs(diff)), changed = make('td', grew ? 'up' : '', size === amount(0) ? '変化なし' : size + change[diff > 0 ? 0 : 1]);
-      changed.append(make('span', 'error', `±${amount(half)}`));
-      row.append(make('td', '', format(first.v)), make('td', '', format(last.v)), changed);
       return row;
     }));
   }
@@ -149,34 +154,23 @@
   }
 
   // ---------- 推移のグラフ ----------
-  function trendChart(indicator, n) {
-    const { name, title, format, tick, steps, fromZero, dot, one, note } = indicator;
-    const points = Stats.trend(name, games, n, limit), count = points.length, latest = points[count - 1];
-    const panel = make('section', 'panel'), figure = make('figure'), caption = make('figcaption');
-    caption.append(make('h2', '', `${title}の推移`));
-    figure.append(caption);
-    panel.append(figure);
+  // 上から、数値欄、グラフ、線の見分け方、説明。数値欄には、ふだんは最初と直近の差を、なぞっている間はその回の値を出す
+  function trendOf(indicator) {
+    const { name, title, format, tick, steps, fromZero, dot, one, note } = indicator, n = spanOf(name);
+    const points = Stats.trend(name, games, n, limit), count = points.length, latest = points[count - 1], figure = make('figure');
     if (latest.total === null) {
-      figure.append(make('p', 'note', dot ? 'クリアすると、グラフが出ます。' : `あと${Stats.SETTLED - count}回遊ぶと、グラフが出ます。`));
-      panel.hidden = practice;
-      return panel;
+      figure.append(make('p', 'note', practice ? '練習の記録が足りないので、グラフを出せません。' : dot ? 'クリアすると、グラフが出ます。' : `あと${Stats.SETTLED - count}回遊ぶと、グラフが出ます。`));
+      return figure;
     }
 
-    // グラフの上の数値欄
-    const at = make('p', 'at'), readout = make('div', 'readout');
-    const cell = (label, key) => {
-      const box = make('div'), head = make('div', 'name'), value = make('div', 'value');
-      if (key) head.append(key);
-      head.append(label);
-      box.append(head, value);
-      readout.append(box);
-      return value;
+    const readout = make('div', 'readout'), cell = (label, value, small = '', className = '') => {
+      const box = make('div');
+      box.append(make('div', 'name', label), make('div', `value ${className}`, value), make('div', 'small', small));
+      return box;
     };
-    const lineKey = color => { const key = make('i', 'key'); key.style.borderTopColor = `var(${color})`; return key; };
-    const recentValue = cell(`直近${n}回`, lineKey('--recent')), totalValue = cell('通算', lineKey('--total'));
-    const oneValue = dot ? cell('1回ごと', make('i', 'key dot')) : cell('この回');
-    const range = make('div', 'range');
-    recentValue.after(range);
+    const { wait, first, last, diff, half, grew } = growthOf(indicator);
+    const usual = wait ? [make('p', 'wait', practice ? '練習の記録が足りないので、最初と直近を比べられません。' : `${wait}、最初の${n}回と直近${n}回を比べられます。`)]
+      : [cell(`最初の${n}回`, first), cell(`直近${n}回`, last), cell('変化', diff, half, grew ? 'up' : '')];
 
     // 目盛り。飛び抜けて大きい値があっても、ほかの値が見やすいように、目盛りはそこまで広げない
     const dots = dot ? points.map(({ game }, i) => [i, isClear(game) ? dot(game) : null]).filter(([, v]) => v !== null) : [];
@@ -218,13 +212,12 @@
     chart.prepend(clip, inside);
 
     scrub(chart, count, px => (px - LEFT) / (W - LEFT - RIGHT) * (count - 1), i => {
-      const j = i ?? count - 1, { game, total, recent } = points[j];
-      at.textContent = i === null ? `最新（${game.no}回目）` : `${game.no}回目（${day(game.endedAt)}）`;
-      recentValue.textContent = recent ? format(recent.v) : '—';
-      range.textContent = recent ? `${format(floor(recent.lo))}〜${format(recent.hi)}` : '';
-      totalValue.textContent = total === null ? '—' : format(total);
-      oneValue.textContent = one(game);
-      oneValue.classList.toggle('text', !/^[\d:]+手?$/.test(one(game)));
+      const j = i ?? count - 1, { game, total, recent } = points[j], value = one(game);
+      readout.replaceChildren(...i === null ? usual : [
+        cell(`直近${n}回`, recent ? format(recent.v) : '—', recent ? `${format(floor(recent.lo))}〜${format(recent.hi)}` : ''),
+        cell('通算', total === null ? '—' : format(total)),
+        cell(`${game.no}回目（${day(game.endedAt)}）`, value, '', /^[\d:]+手?$/.test(value) ? '' : 'text'),
+      ]);
       cross.setAttribute('visibility', i === null ? 'hidden' : 'visible');
       cross.setAttribute('x1', x(j));
       cross.setAttribute('x2', x(j));
@@ -236,11 +229,25 @@
       }
     });
 
-    figure.append(at, readout, chart);
+    const keys = make('p', 'keys');
+    const key = (className, color, label) => {
+      const item = make('span'), sign = make('i', `key ${className}`);
+      if (color) sign.style.color = `var(${color})`;
+      item.append(sign, label);
+      keys.append(item);
+    };
+    if (drawn.length > 0) {
+      key('', '--recent', `直近${n}回`);
+      key('band', '', '95%信頼区間');
+    }
+    key('', '--total', '通算');
+    if (dot) key('dot', '', '1回ごと');
+
+    figure.append(readout, chart, keys);
     const above = dots.filter(([, v]) => v > high).length;
-    const notes = [note?.(n), low > 0 && `縦の目盛りは、0ではなく${format(low)}から始まります。`, above > 0 && `目盛りに収まらない${above}回の点は上の端に置き、線と帯はそこで切っています。`].filter(Boolean);
+    const notes = [note?.(), low > 0 && `縦の目盛りは、0ではなく${format(low)}から始まります。`, above > 0 && `目盛りに収まらない${above}回の点は上の端に置き、線と帯はそこで切っています。`].filter(Boolean);
     if (notes.length > 0) figure.append(make('p', 'note', notes.join('')));
-    return panel;
+    return figure;
   }
 
   // ---------- クリアタイムの分布 ----------
@@ -248,7 +255,7 @@
   function histogram(name, color, { clears, quits }, bins, top) {
     const values = clears.map(({ time }) => time), counts = Stats.countIn(bins, values), stats = Stats.shapeOf(values), curved = stats.sd > 0;
     const figure = make('figure', 'histogram'), caption = make('figcaption'), touched = make('span', 'touched'), list = make('dl');
-    caption.append(make('h3', '', name), touched);
+    caption.append(make('h4', '', name), touched);
     for (const [term, value] of [['平均', clock(stats.mean)], ['標準偏差', stats.sd === null ? '—' : clock(stats.sd, Math.round)], ['歪度', stats.skew === null ? '—' : stats.skew.toFixed(2)]]) {
       const item = make('div');
       item.append(make('dt', '', term), make('dd', '', value));
@@ -332,7 +339,6 @@
 
   // ---------- 終わり方と見送り ----------
   function drawEnds() {
-    const now = remaining(Stats.mean(games.map(game => Stats.timeLeft(game, limit)))), highest = remaining(Stats.highestLeft(games, limit));
     const counts = ['cleared', 'stuck', 'quit'].map(result => [Store.RESULTS[result], games.filter(game => game.result === result).length]), most = Math.max(...counts.map(([, count]) => count));
     const passed = make('p');
     passed.append(make('span', '', '1手も動かさずに見送った配置'), make('b', '', `${skipped}回`));
@@ -342,10 +348,19 @@
       box.append(bar);
       return [make('span', '', name), box, make('b', '', `${count}回（${percent(count / games.length)}）`)];
     }), passed);
-    $('endsNote').textContent = [
-      games.some(({ result }) => result === 'quit') && `途中でやめたゲームは、残り時間を0分として数えます。もし、どれもやめた直後にクリアできていたとしても、平均残り時間は${now === highest ? 'ほとんど変わりません' : `${now}ではなく${highest}です。やめずに続けていたときの値は、この間のどこかです`}。`,
-      skipped > 0 && '見送りは試行に数えません。動かしやすそうな配置だけを選んで遊ぶと、上達していなくても値がよくなります。',
-    ].filter(Boolean).join('');
+    $('endsNote').textContent = skipped > 0 ? '見送りは試行に数えません。動かしやすそうな配置だけを選んで遊ぶと、上達していなくても成績がよくなります。' : '';
+  }
+
+  // ---------- 平均残り時間と、1時間あたりのクリア数 ----------
+  function drawOthers() {
+    const now = remaining(Stats.mean(games.map(game => Stats.timeLeft(game, limit)))), highest = remaining(Stats.highestLeft(games, limit));
+    const hours = games.reduce((sum, { time }) => sum + time, 0) / 3600000, minutes = settings.limit;
+    $('leftWhat').textContent = `持ち時間を${minutes}分とします。2分でクリアした回は残りの${minutes - 2}分、クリアできなかった回と${minutes}分を超えた回は0分と数えて、すべての回で平均した値です。クリアする回が増えても、クリアが速くなっても、大きくなります。`;
+    $('left').textContent = now;
+    $('rate').textContent = hours > 0 ? `${(clears.length / hours).toFixed(1)}回` : '—';
+    $('leftNote').textContent = games.some(({ result }) => result === 'quit')
+      ? `途中でやめた回も0分と数えます。もし、どれもやめた直後にクリアできていたとしても、平均残り時間は${now === highest ? 'ほとんど変わりません' : `${now}ではなく${highest}です。やめずに続けていたときの値は、この間のどこかです`}。`
+      : '';
   }
 
   // ---------- 一覧 ----------
@@ -366,52 +381,52 @@
   });
 
   // ---------- 持ち時間 ----------
-  // 正式な記録に合わせて選んでしまわないように、練習の記録を見る画面でだけ変えられる
-  const titleLimits = () => { $('limitTitle').textContent = settings.limit === null ? 'はじめに、持ち時間を決めてください' : `持ち時間は${settings.limit}分です`; };
+  // 選べる長さと、クリアのうちその時間に収まった割合
   function drawLimits() {
-    titleLimits();
-    $('fits').textContent = clears.length > 0 ? `練習のクリア${clears.length}回のうち、その時間に収まった回数` : '練習では、まだクリアしていません。';
-    $('converted').hidden = clears.length === 0;
-    $('limits').replaceChildren(...LIMITS.map(minutes => {
-      const label = make('label'), input = make('input'), fit = clears.filter(({ time }) => time < minutes * MINUTE).length;
-      Object.assign(input, { type: 'radio', name: 'limit', value: minutes, checked: minutes === settings.limit });
-      label.append(input, make('b', '', `${minutes}分`));
-      if (clears.length > 0) label.append(make('span', '', `${fit}回（${percent(fit / clears.length)}）`));
-      return label;
+    $('limit').replaceChildren(...LIMITS.map(minutes => {
+      const fit = clears.filter(({ time }) => time < minutes * MINUTE).length / clears.length;
+      const option = make('option', '', `${minutes}分${clears.length > 0 ? `（クリアの${percent(fit)}が収まる）` : ''}`);
+      option.value = minutes;
+      return option;
     }));
+    $('limit').value = settings.limit;
   }
-  $('limits').addEventListener('change', event => {
-    const minutes = Number(event.target.value);
+  $('limit').addEventListener('change', () => {
+    const minutes = Number($('limit').value);
     try {
       Store.saveSettings(localStorage, { ...Store.loadSettings(localStorage), limit: minutes });
     } catch { /* 保存できなくても、開いている間は使える */ }
     settings = { ...settings, limit: minutes };
     limit = minutes * MINUTE;
-    titleLimits();
-    if (games.length > 0) drawResults();
+    drawTrends();
   });
 
   // ---------- 全体 ----------
-  const picked = name => Number(document.querySelector(`input[name=${name}]:checked`).value);
+  const picked = name => document.querySelector(`input[name=${name}]:checked`).value;
   const pick = (name, value) => { document.querySelector(`input[name=${name}][value="${value}"]`).checked = true; };
+  const indicatorOf = name => INDICATORS.find(indicator => indicator.name === name);
 
+  const drawChart = () => $('chart').replaceChildren(trendOf(indicatorOf(picked('shown'))));
   function drawTrends() {
-    const n = picked('n');
-    drawGrowth(n);
-    $('charts').replaceChildren(...INDICATORS.map(indicator => trendChart(indicator, n)));
+    drawChart();
+    drawGrowth();
+    drawOthers();
+    for (const name of ['left', 'rate']) $(`${name}Chart`).replaceChildren(trendOf(indicatorOf(name)));
   }
+  const drawPickedShape = () => { if (clears.length > 0) drawShape(Number(picked('size'))); };
   function drawResults() {
     drawCards();
     drawTrends();
-    if (clears.length > 0) drawShape(picked('size'));
+    drawLimits();
+    drawPickedShape();
     drawEnds();
     drawLog();
   }
 
-  // 画面の中身を作る。「直近」と分布の回数は、最初のn回と直近n回が重ならない範囲で、一番多いものにしておく
+  // 画面の中身を作る。分布の回数は、最初のn回と直近n回が重ならない範囲で、一番多いものにしておく
   function draw() {
     ({ games, clears, skipped } = Stats.select(records, practice));
-    limit = (settings.limit ?? USUAL_LIMIT) * MINUTE;
+    limit = settings.limit * MINUTE;
     rows = FEW_ROWS;
     const practiced = records.some(Store.isPractice), empty = games.length === 0;
 
@@ -420,19 +435,15 @@
       : practice ? '練習の記録はありません。'
       : `${practiced ? '正式な' : ''}記録はまだありません。${practiced ? '「新しいゲーム」で配った' : ''}ゲームが終わると、ここに成績が出ます。`;
     $('cards').hidden = $('results').hidden = empty;
-    $('undecided').hidden = practice || settings.limit !== null;
-    $('usualLimit').textContent = `${USUAL_LIMIT}分`;
-    $('decide').textContent = practiced ? '練習の記録を見て決める' : '持ち時間を決める';
-    $('limitPanel').hidden = !practice;
-    for (const button of document.querySelectorAll('.view')) button.textContent = practice ? '正式な記録を見る' : '練習の記録と、持ち時間の設定';
-    if (practice) drawLimits();
-    $('compare').hidden = practice && games.length < 20;    // 練習の記録はもう増えないので、まだ出せない欄は隠す（グラフも同じ）
-    $('shape').hidden = practice && clears.length === 0;
+    $('practiceNote').hidden = !practice;
+    const other = document.querySelector('#keep .view');
+    other.textContent = practice ? '正式な記録を見る' : '練習の記録を見る';
+    other.hidden = !practiced && !practice;
+    $('keepWhat').textContent = `CSVファイルの書き出しと読み込み${other.hidden ? '' : `、${practice ? '正式な記録' : '練習の記録'}`}`;
 
-    pick('n', [50, 30].find(n => games.length >= 2 * n) ?? 10);
     for (const input of document.querySelectorAll('input[name=size]')) input.disabled = clears.length < 2 * Number(input.value);
     pick('size', [100, 50].find(n => clears.length >= 2 * n) ?? 0);
-    $('noShape').hidden = clears.length > 0;
+    $('noShape').textContent = clears.length > 0 ? '' : practice ? '練習の記録に、クリアした回はありません。' : 'クリアすると、ここに分布が出ます。';
     $('shapeBody').hidden = clears.length === 0;
     if (!empty) drawResults();
   }
@@ -448,12 +459,11 @@
     }
     if (!problem) return;
     $('none').textContent = problem;
-    $('undecided').hidden = true;
+    $('keep').open = true;
   }
 
-  // 記録を読んで、画面を作り直す。
-  // 持ち時間を決めるまでは、開いたときに、正式な記録より先に練習の記録を見せる。正式な記録に合わせて選んでしまわないようにするため
-  function load(opening = false) {
+  // 記録を読んで、画面を作り直す
+  function load() {
     try {
       settings = Store.loadSettings(localStorage);
       records = Store.loadRecords(localStorage).filter(({ result }) => Object.hasOwn(Store.RESULTS, result));     // 結果の種類を残していなかったころの記録は使わない
@@ -463,13 +473,16 @@
       records = [];
       unreadable = true;
     }
-    if (opening) practice = settings.limit === null && records.some(Store.isPractice);
     show();
   }
 
-  for (const input of document.querySelectorAll('input[name=n]')) input.addEventListener('change', drawTrends);
-  for (const input of document.querySelectorAll('input[name=size]')) input.addEventListener('change', () => drawShape(picked('size')));
-  for (const button of [$('decide'), ...document.querySelectorAll('.view')]) {
+  for (const input of document.querySelectorAll('input[name=shown]')) input.addEventListener('change', drawChart);
+  for (const input of document.querySelectorAll('input[name=size]')) input.addEventListener('change', drawPickedShape);
+  $('span').addEventListener('change', () => {
+    span = Number($('span').value);
+    drawTrends();
+  });
+  for (const button of document.querySelectorAll('.view')) {
     button.addEventListener('click', () => {
       practice = !practice;
       say('');
@@ -565,7 +578,7 @@
   });
 
   // ---------- 始める ----------
-  load(true);
+  load();
   addEventListener('storage', ({ key }) => { if ([Store.RECORDS, Store.SETTINGS, null].includes(key)) load(); });   // 別のタブで記録が増えたとき。遊んでいる途中の保存では作り直さない
   addEventListener('pageshow', event => { if (event.persisted) load(); });          // 「戻る」や「進む」で、前の画面がそのまま出てきたとき
   let shown = width();
@@ -574,6 +587,6 @@
     shown = width();
     if (games.length === 0) return;
     drawTrends();
-    if (clears.length > 0) drawShape(picked('size'));
+    drawPickedShape();
   });
 })();

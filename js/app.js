@@ -64,7 +64,9 @@
     return element;
   });
 
-  board.replaceChildren(...Object.values(slotElements).flat(), ...cardElements);
+  const stockCount = make('count');                             // 山札の残り枚数
+
+  board.replaceChildren(...Object.values(slotElements).flat(), ...cardElements, stockCount);
 
   // ---------- 描く ----------
   const at = ({ x, y }) => `translate(${x}px, ${y}px)`;
@@ -82,6 +84,8 @@
       [slotElements[name]].flat().forEach((element, i) => { element.style.transform = at(places[i]); });
     }
     slotElements.stock.classList.toggle('empty', game.waste.length === 0);
+    stockCount.style.transform = at(layout.slots.stock);
+    stockCount.textContent = game.stock.length || '';           // 0枚なら出さない（style.cssの:empty）
 
     layout.cards.forEach((place, card) => {
       const element = cardElements[card];
@@ -113,6 +117,7 @@
   function slide(moved, before, oldLayout) {
     const start = before[moved[0]], end = layout.cards[moved[0]];
     const duration = SLIDE_TIME + SLIDE_PER_CARD * Math.hypot(end.x - start.x, end.y - start.y) / layout.w;
+    const both = value => [value, value];                       // 滑っている間、同じ値のままにする
 
     layout.cards.forEach((place, card) => {
       const travels = moved.includes(card), old = oldLayout.cards[card];
@@ -123,12 +128,14 @@
       if (!travels) return;                                     // 列の間隔が変わって、少しずれるだけのカード
       // 動かしたカードは、ほかのカードの上を通す。着くまでは押せないようにして、下にあるカードや山札を押せるようにする。
       // 着く前に次のカードが上に重なって、描かなくてよい枚数に入っても、着くまでは消さない
-      const both = value => [value, value];
       element.animate({
         zIndex: both(100 + place.z), boxShadow: both('var(--lifted)'), pointerEvents: both('none'),
         visibility: both(place.shown ? 'visible' : 'hidden'),
       }, duration);
     });
+    // 空だった山札にカードが戻るときは、着いてから枚数を出す
+    const wasEmpty = !oldLayout.cards.some(({ from }) => from?.pile === 'stock');
+    if (wasEmpty && game.stock.length > 0) stockCount.animate({ visibility: both('hidden') }, duration);
   }
 
   // ---------- 時間 ----------
@@ -473,8 +480,7 @@
     lastTap = { time, x, y };
 
     const move = Rules.moveForTap(game, from);
-    if (move) play(move);
-    else if (from.pile !== 'foundation') cards.forEach(shake);
+    if (move) play(move); else cards.forEach(shake);
   }
 
   function shake(card) {

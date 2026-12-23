@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <!-- 「?v=」の番号は、公開の前にtools/publish.jsが増やす -->
-<link rel="stylesheet" href="css/report.css?v=8">
+<link rel="stylesheet" href="css/report.css?v=9">
 </head>
 <body>
 <main>
@@ -22,93 +22,128 @@
     <dl class="cards" id="cards"></dl>
   </section>
 
-  <section class="panel" id="undecided">
-    <p>「平均残り時間」の計算に使う持ち時間が、まだ決まっていません。今は仮に<span id="usualLimit"></span>で計算しています。</p>
-    <button type="button" class="main" id="decide">練習の記録を見て決める</button>
-  </section>
-
-  <section class="panel" id="limitPanel">
-    <h2 id="limitTitle"></h2>
-    <p class="note">平均残り時間の計算に使う長さです。ゲームに制限時間は付きません。</p>
-    <fieldset class="choices">
-      <legend id="fits"></legend>
-      <div id="limits"></div>
-    </fieldset>
-    <p class="note" id="converted">練習では、最後の1枚を組札に積むまで計っていました。この画面では、正式な記録と同じ数え方に直しています。時間は場札がすべて表向きになるまで、手数はそこまでの分に、残りのカードを1枚1手として足した数です。</p>
-    <p class="note">ほぼすべてのクリアが収まる範囲で短いものを選ぶと、速くなったことが値に表れやすくなります。正式な記録を見てから選ぶと、伸びが大きく見える値を選べてしまうので、練習の記録だけを見て決めてください。</p>
+  <section class="panel" id="practiceNote">
+    <p class="note">「1手戻す」と「自動で仕上げ」が付く前の記録です。難しさも時間の測り方も違うので、正式な記録とは別に数えています。</p>
+    <p class="note">練習では、最後の1枚を組札に積むまで計っていました。この画面では、正式な記録と同じ数え方に直しています。時間は場札がすべて表向きになるまで、手数はそこまでの分に、残りのカードを1枚1手として足した数です。</p>
     <button type="button" class="view">正式な記録を見る</button>
   </section>
 
   <div id="results">
-    <section class="panel" id="compare">
-      <fieldset class="seg">
-        <legend>「直近」に含める回数</legend>
+    <section class="panel">
+      <fieldset class="seg" aria-label="グラフに出す指標">
         <div class="row">
-          <label><input type="radio" name="n" value="10"><span>10回</span></label>
-          <label><input type="radio" name="n" value="30"><span>30回</span></label>
-          <label><input type="radio" name="n" value="50"><span>50回</span></label>
+          <label><input type="radio" name="shown" value="wins" checked><span>勝率</span></label>
+          <label><input type="radio" name="shown" value="time"><span>クリアタイム</span></label>
+          <label><input type="radio" name="shown" value="moves"><span>手数</span></label>
         </div>
       </fieldset>
-      <table class="growth">
-        <thead><tr><th scope="col">どれだけ伸びたか</th><th scope="col" id="firstTitle"></th><th scope="col" id="lastTitle"></th><th scope="col">変化</th></tr></thead>
-        <tbody id="growth"></tbody>
-      </table>
-      <p class="note" id="growthNote"></p>
-      <p class="note">「±」と、下のグラフの薄い青の帯は、95%信頼区間です。緑の変化は、偶然だけでは説明しにくい伸びです。ただし、1回遊ぶたびに見ていると、上達していなくても、500回までに一度は緑になることが、1つの指標につき約4割あります。</p>
+      <div id="chart"></div>
     </section>
 
-    <div id="charts"></div>
+    <h2 class="rest">くわしい成績</h2>
 
-    <section class="panel" id="shape">
-      <h2>クリアタイムの分布</h2>
-      <p class="note" id="noShape">クリアすると、ここに分布が出ます。</p>
-      <div id="shapeBody">
-        <fieldset class="seg">
-          <legend>1つの分布に含めるクリアの回数</legend>
-          <div class="row">
-            <label><input type="radio" name="size" value="50"><span>50回</span></label>
-            <label><input type="radio" name="size" value="100"><span>100回</span></label>
-            <label><input type="radio" name="size" value="0"><span>すべて</span></label>
-          </div>
-        </fieldset>
-        <p class="keys"><span><i class="key"></i>平均と分散が同じ正規分布</span><span><i class="key tick"></i>途中でやめた時間</span></p>
-        <div id="histograms"></div>
-        <div class="slide" id="slide">
-          <label for="end">下の分布を、過去にさかのぼる</label>
-          <input type="range" id="end" step="1">
-          <div><span>最初</span><span>最新</span></div>
-        </div>
-        <p class="note" id="shapeNote"></p>
-      </div>
-    </section>
-
-    <section class="panel">
-      <h2>終わり方と見送り</h2>
-      <div class="ends" id="ends"></div>
-      <p class="note" id="endsNote"></p>
-    </section>
-
-    <section class="panel">
-      <h2>1回ごとの記録</h2>
-      <div class="wide">
-        <table class="log">
-          <thead><tr><th scope="col">回</th><th scope="col">日付</th><th scope="col">結果<wbr>（組札の枚数）</th><th scope="col">時間</th><th scope="col">手数</th><th scope="col">戻した<wbr>回数</th></tr></thead>
-          <tbody id="log"></tbody>
+    <details id="compare">
+      <summary><h3>伸びの比較</h3><span>5つの指標を、最初と直近で比べる表</span></summary>
+      <div class="inside">
+        <label class="pick">「最初」と「直近」の回数
+          <select id="span">
+            <option value="0">自動</option>
+            <option value="10">10回</option>
+            <option value="30">30回</option>
+            <option value="50">50回</option>
+          </select>
+        </label>
+        <table class="growth">
+          <thead><tr><th scope="col">指標</th><th scope="col">最初</th><th scope="col">直近</th><th scope="col">変化</th></tr></thead>
+          <tbody id="growth"></tbody>
         </table>
+        <p class="note">回数は、グラフの「直近」にも使います。「自動」では、最初と直近が重ならない範囲で、一番多い回数にします。</p>
+        <p class="note">平均タイムと平均手数は、クリアした回だけで比べます。長引いたゲームをやめるだけでも減るので、平均残り時間と合わせて見てください。</p>
+        <p class="note">「±」と、グラフの薄い青の帯は、95%信頼区間です。緑の変化は、偶然だけでは説明しにくい伸びです。ただし、1回遊ぶたびに見ていると、上達していなくても、500回までに一度は緑になることが、1つの指標につき3〜4割あります。</p>
       </div>
-      <button type="button" id="more"></button>
-    </section>
+    </details>
+
+    <details>
+      <summary><h3>平均残り時間</h3><span>勝率と速さを、1つにまとめた値</span></summary>
+      <div class="inside">
+        <p class="lead" id="leftWhat"></p>
+        <p class="total">通算<b id="left"></b></p>
+        <div id="leftChart"></div>
+        <p class="note" id="leftNote"></p>
+        <label class="pick">持ち時間
+          <select id="limit"></select>
+        </label>
+        <p class="note">計算に使うだけで、ゲームに制限時間は付きません。ほぼすべてのクリアが収まる範囲で短くすると、速くなったことが値に表れやすくなります。変えると過去の分も計算し直すので、伸びを見る間は同じ長さのままにしてください。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary><h3>1時間あたりのクリア数</h3><span>負けた時間も含めた、クリアのペース</span></summary>
+      <div class="inside">
+        <p class="lead">クリアした回数を、負けた回も含めた時間の合計で割った値です。見込みのないゲームを早くやめるだけでも増えます。</p>
+        <p class="total">通算<b id="rate"></b></p>
+        <div id="rateChart"></div>
+      </div>
+    </details>
+
+    <details id="shape">
+      <summary><h3>クリアタイムの分布</h3><span>ヒストグラムと正規分布</span></summary>
+      <div class="inside">
+        <p class="note" id="noShape"></p>
+        <div id="shapeBody">
+          <fieldset class="seg">
+            <legend>1つの分布に含めるクリアの回数</legend>
+            <div class="row">
+              <label><input type="radio" name="size" value="50"><span>50回</span></label>
+              <label><input type="radio" name="size" value="100"><span>100回</span></label>
+              <label><input type="radio" name="size" value="0"><span>すべて</span></label>
+            </div>
+          </fieldset>
+          <p class="keys"><span><i class="key"></i>平均と分散が同じ正規分布</span><span><i class="key tick"></i>途中でやめた時間</span></p>
+          <div id="histograms"></div>
+          <div class="slide" id="slide">
+            <label for="end">下の分布を、過去にさかのぼる</label>
+            <input type="range" id="end" step="1">
+            <div><span>最初</span><span>最新</span></div>
+          </div>
+          <p class="note" id="shapeNote"></p>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary><h3>終わり方と見送り</h3><span>クリア、行き詰まり、途中でやめた、の割合</span></summary>
+      <div class="inside">
+        <div class="ends" id="ends"></div>
+        <p class="note" id="endsNote"></p>
+      </div>
+    </details>
+
+    <details>
+      <summary><h3>1回ごとの記録</h3><span>新しい順の一覧</span></summary>
+      <div class="inside">
+        <div class="wide">
+          <table class="log">
+            <thead><tr><th scope="col">回</th><th scope="col">日付</th><th scope="col">結果<wbr>（組札の枚数）</th><th scope="col">時間</th><th scope="col">手数</th><th scope="col">戻した<wbr>回数</th></tr></thead>
+            <tbody id="log"></tbody>
+          </table>
+        </div>
+        <button type="button" id="more"></button>
+      </div>
+    </details>
   </div>
 
-  <section class="panel">
-    <h2>記録の保管</h2>
-    <p class="note">見送りと練習も含めた全部の記録を、CSVファイルに書き出せます。端末の故障や機種変更に備えて、ときどき書き出し、Googleドライブなど端末の外にも置いてください。持ち時間と山札の位置の設定は、ファイルに入りません。</p>
-    <button type="button" id="save">CSVで書き出す</button>
-    <button type="button" id="load">CSVを読み込む</button>
-    <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
-    <p class="says" id="says" role="status"></p>
-    <button type="button" class="view"></button>
-  </section>
+  <details id="keep">
+    <summary><h2>記録の保管</h2><span id="keepWhat"></span></summary>
+    <div class="inside">
+      <p class="note">見送りと練習も含めた全部の記録を、CSVファイルに書き出せます。端末の故障や機種変更に備えて、ときどき書き出し、Googleドライブなど端末の外にも置いてください。持ち時間と山札の位置の設定は、ファイルに入りません。</p>
+      <button type="button" id="save">CSVで書き出す</button>
+      <button type="button" id="load">CSVを読み込む</button>
+      <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
+      <p class="says" id="says" role="status"></p>
+      <button type="button" class="view"></button>
+    </div>
+  </details>
 </main>
 
 <dialog id="addDialog">
@@ -121,11 +156,11 @@
   </form>
 </dialog>
 
-<script src="js/rules.js?v=8"></script>
-<script src="js/steps.js?v=8"></script>
-<script src="js/store.js?v=8"></script>
-<script src="js/stats.js?v=8"></script>
-<script src="js/csv.js?v=8"></script>
-<script src="js/report.js?v=8"></script>
+<script src="js/rules.js?v=9"></script>
+<script src="js/steps.js?v=9"></script>
+<script src="js/store.js?v=9"></script>
+<script src="js/stats.js?v=9"></script>
+<script src="js/csv.js?v=9"></script>
+<script src="js/report.js?v=9"></script>
 </body>
 </html>

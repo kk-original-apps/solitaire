@@ -173,9 +173,8 @@ const Rules = (() => {
   // カードを置く場所。タップでは、この順番に探す（組札が先、次に場札の左の列から）。
   const TARGETS = [{ pile: 'foundation' }, ...Array.from({ length: 7 }, (_, col) => ({ pile: 'tableau', col }))];
 
-  // タップしたカードの動かし方。動かせる場所がなければnull。
+  // タップしたカードの動かし方。組札のカードなら、場札に戻す。動かせる場所がなければnull。
   function moveForTap(game, from) {
-    if (from.pile === 'foundation') return null;              // 組札から戻すのは、ドラッグだけにする
     const wholeColumn = from.pile === 'tableau' && from.index === 0 && game.tableau[from.col].down.length === 0;
     for (const to of TARGETS) {
       // 列をまるごと別の空いた列に移しても、何も変わらない（列の一番奥にあるKのとき）

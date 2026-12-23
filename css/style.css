@@ -150,6 +150,24 @@ button:focus-visible, .button:focus-visible { outline: 3px solid #fff; outline-o
 }
 .card.stock { cursor: pointer; }
 
+/* 山札の残り枚数。山札のカードの真ん中に重ねる */
+.count {
+  position: absolute;
+  left: calc(var(--w) / 2);
+  top: calc(var(--h) / 2);
+  z-index: 50;                  /* 重なったカードより上で、動いているカード（100から）より下 */
+  min-width: calc(var(--w) * .62);
+  padding: calc(var(--w) * .08) calc(var(--w) * .06);
+  border-radius: calc(var(--w) * .12);
+  background: var(--back);
+  font: 700 calc(var(--w) * .42)/1 Roboto, "Segoe UI", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  translate: -50% -50%;
+  pointer-events: none;         /* 押すと、下にある山札をめくる */
+}
+.count:empty { display: none; }
+
 /* ---------- お知らせ ---------- */
 dialog {
   width: min(340px, calc(100vw - 32px));

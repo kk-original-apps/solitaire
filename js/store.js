@@ -134,15 +134,15 @@ const Store = (Steps => {
 
   // ---------- 設定 ----------
   //   stockSide  山札を置く側。right：右　left：左
-  //   limit      平均残り時間を計算するときの持ち時間（分）。まだ決めていなければnull
-  const DEFAULT_SETTINGS = { stockSide: 'right', limit: null };
+  //   limit      平均残り時間を計算するときの持ち時間（分）
+  const DEFAULT_SETTINGS = { stockSide: 'right', limit: 5 };
 
   // 保存した設定。まだ変えていない項目と、内容がおかしい項目は、はじめの設定にする
   function loadSettings(storage) {
     const text = storage.getItem(SETTINGS);
     try {
       const { stockSide, limit } = JSON.parse(text);
-      return { stockSide: stockSide === 'left' ? 'left' : 'right', limit: limit > 0 && Number.isFinite(limit) ? limit : null };
+      return { stockSide: stockSide === 'left' ? 'left' : 'right', limit: limit > 0 && Number.isFinite(limit) ? limit : DEFAULT_SETTINGS.limit };
     } catch {
       return DEFAULT_SETTINGS;
     }

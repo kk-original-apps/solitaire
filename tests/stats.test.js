@@ -2,7 +2,7 @@
 {
   const { test, ok, equal } = Tests;
   const {
-    SETTLED, select, timeLeft, estimate, trend, difference, growth,
+    SETTLED, select, timeLeft, estimate, trend, spanFor, difference, growth,
     shapeOf, skewNoise, normal, expected, farFrom, binsFor, countIn, period, highestLeft, mean,
   } = Stats;
 
@@ -216,6 +216,21 @@
     equal([first.v, last.v, diff], [MINUTE, 2.7 * MINUTE, 1.7 * MINUTE]);
     const times = growth('time', gamesOf(`s9:00 ${text} s9:00 c2:00`), 10, LIMIT);
     equal([times.first.v, times.last.v, times.diff], [4 * MINUTE, 2 * MINUTE, -2 * MINUTE], 'クリアした回だけの指標');
+  });
+  test('伸びの比較', '比べる回数は、最初と直近が重ならない範囲で一番多くし、タイムと手数ではクリアした回数で決める', () => {
+    const games = (clears, others) => gamesOf([...Array(clears).fill('c2:00'), ...Array(others).fill('s2:00')].join(' '));
+    const spans = (clears, others) => ['left', 'rate', 'wins', 'time', 'moves'].map(name => spanFor(name, games(clears, others)));
+    equal(spans(1, 0), [10, 10, 10, 10, 10]);
+    equal(spans(59, 0), [10, 10, 10, 10, 10]);
+    equal(spans(60, 0), [30, 30, 30, 30, 30]);
+    equal(spans(60, 39), [30, 30, 30, 30, 30]);
+    equal(spans(59, 41), [50, 50, 50, 10, 10]);
+    equal(spans(99, 1), [50, 50, 50, 30, 30]);
+    equal(spans(100, 400), [50, 50, 50, 50, 50]);
+    for (const count of [20, 60, 61, 100, 101, 300]) {
+      const list = games(count, 0);
+      for (const name of ['wins', 'time']) equal(growth(name, list, spanFor(name, list), LIMIT).missing, undefined, `${count}回のときの${name}`);
+    }
   });
   test('伸びの比較', '1回もクリアしていないときも、差の誤差は0にならない', () => {
     const games = gamesOf(Array(20).fill('s2:00').join(' '));

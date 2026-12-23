@@ -172,8 +172,15 @@
   test('タップ', '列の一番奥にあっても、K以外のカードとまとめて置ける場所があれば動く', () => {
     equal(tap(board({ columns: ['♠2', '♥Q ♠J', '♠K'] }), column(1)), '3列目');
   });
-  test('タップ', '組札のカードは、場札に置けるときでも動かない', () => {
-    equal(tap(board({ columns: ['♠5', '♣7'], foundation: { '♥': 6 } }), { pile: 'foundation', suit: 1 }), null);
+  test('タップ', '組札のカードは場札に戻り、置ける列が2つあれば左の列に移る', () => {
+    const hearts = { pile: 'foundation', suit: 1 };
+    const game = board({ columns: ['♠5', '♣7', '♠7'], foundation: { '♥': 6 } }), after = play(game, moveForTap(game, hearts));
+    equal([up(after, 1), after.foundation[1], after.moves - game.moves], ['♣7 ♥6', 5, 1]);
+    equal(tap(after, column(1, 1)), '組札', '戻したカードを、もう一度タップしたとき');
+    equal(tap(board({ columns: ['♠5'], foundation: { '♥': 13 } }), hearts), '2列目', '空いた列があるときのK');
+  });
+  test('タップ', '組札のカードは、置ける列がなければ動かない', () => {
+    equal(tap(board({ columns: ['♠5', '♦7', '♣8'], foundation: { '♥': 6 } }), { pile: 'foundation', suit: 1 }), null);
   });
 
   // ---------- 1手戻す ----------

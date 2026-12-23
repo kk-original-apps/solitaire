@@ -100,6 +100,14 @@ const Stats = ((Rules, Steps, Store) => {
   }
 
   // ---------- 最初と直近の差 ----------
+  const countsClears = name => METRICS[name].clearsOnly === true;       // クリアした回だけで数える指標か
+
+  // 最初のn回と直近n回に使うn。2つが重ならない範囲で、一番多い回数にする。まだ重なるうちは10
+  function spanFor(name, games) {
+    const count = countsClears(name) ? games.filter(isClear).length : games.length;
+    return [50, 30].find(n => count >= 2 * n) ?? 10;
+  }
+
   // 差diffと、その誤差half。「diff±half」は、本当の差の95%信頼区間を含む。
   // 2つの区間から差の区間を組み立てる（勝率ならNewcombeの方法）。左右で幅が違うときは、広いほうを採る。
   function difference(first, last) {
@@ -176,7 +184,7 @@ const Stats = ((Rules, Steps, Store) => {
   const highestLeft = (games, limit) => mean(games.map(game => timeLeft(game.result === 'quit' ? { ...game, result: 'cleared' } : game, limit)));
 
   return {
-    SETTLED, isClear, select, timeLeft, estimate, trend, difference, growth,
+    SETTLED, isClear, select, timeLeft, estimate, trend, countsClears, spanFor, difference, growth,
     shapeOf, skewNoise, normal, expected, farFrom, binsFor, countIn, period, highestLeft, mean,
   };
 })(...(typeof require === 'function' ? [require('./rules.js'), require('./steps.js'), require('./store.js')] : [Rules, Steps, Store]));

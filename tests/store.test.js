@@ -111,19 +111,24 @@
       equal(loadSettings(storage).stockSide, stockSide);
     }
   });
-  test('設定', '持ち時間は、決めるまでは空で、山札の位置とは別に変えられる', () => {
+  test('設定', '持ち時間は、はじめは5分で、山札の位置とは別に変えられる', () => {
     const storage = makeStorage();
-    equal(loadSettings(storage), { stockSide: 'right', limit: null }, 'まだ変えていないとき');
-    saveSettings(storage, { stockSide: 'left' });             // 持ち時間がなかったころの保存内容
-    equal(loadSettings(storage), { stockSide: 'left', limit: null });
+    equal(loadSettings(storage), { stockSide: 'right', limit: 5 }, 'まだ変えていないとき');
     saveSettings(storage, { ...loadSettings(storage), limit: 3 });
+    saveSettings(storage, { ...loadSettings(storage), stockSide: 'left' });
     equal(loadSettings(storage), { stockSide: 'left', limit: 3 });
+  });
+  test('設定', '前の版で保存した設定も、そのまま使う', () => {
+    const storage = makeStorage(), load = saved => { saveSettings(storage, saved); return loadSettings(storage); };
+    equal(load({ stockSide: 'left' }), { stockSide: 'left', limit: 5 }, '持ち時間がなかったころ');
+    equal(load({ stockSide: 'left', limit: null }), { stockSide: 'left', limit: 5 }, '持ち時間をまだ決めていなかったとき');
+    equal(load({ stockSide: 'right', limit: 7 }), { stockSide: 'right', limit: 7 }, '持ち時間を決めていたとき');
   });
   test('設定', '内容が壊れていたら、はじめの設定に戻す', () => {
     for (const text of ['', '{', 'null', '3', '[]', '{}', '{"stockSide":"up"}', '{"stockSide":null,"limit":"3"}', '{"limit":0}', '{"limit":-5}', '{"limit":[1,2]}']) {
       const storage = makeStorage();
       storage.setItem('solitaire.settings', text);
-      equal(loadSettings(storage), { stockSide: 'right', limit: null }, text);
+      equal(loadSettings(storage), { stockSide: 'right', limit: 5 }, text);
     }
   });
 
